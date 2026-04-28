@@ -24,4 +24,15 @@ pifcmap ref check plant17_v2026.04.23
 
 The check validates required reference files, manifest columns, calibration files, and external paths recorded by the manifest.
 
-Current note: the internal server reference still records absolute paths for several source tables. It is valid on the project server, but a public release should ship a portable self-contained reference bundle.
+## Current Release Asset
+
+The private `v0.1.0` GitHub Release includes the portable self-contained bundle:
+
+- `pifcmap-reference-plant17-v2026.04.23.tar.gz`
+- `pifcmap-reference-plant17-v2026.04.23.tar.gz.sha256`
+
+The portable bundle has relative manifest paths and passes:
+
+```bash
+pifcmap ref check /path/to/pifcmap-reference-plant17-v2026.04.23
+```

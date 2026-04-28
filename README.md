@@ -21,8 +21,6 @@ Implemented:
 
 Not yet public-release complete:
 
-- GitHub Release reference asset
-- portable public reference bundle
 - Bioconda submission
 - paper citation
 
@@ -38,9 +36,14 @@ pip install -e .
 
 ## Reference Setup
 
-The frozen reference bundle is not embedded in this source repository.
+The frozen reference bundle is not embedded in this source repository. The private `v0.1.0` GitHub Release includes:
+
+- `pifcmap-reference-plant17-v2026.04.23.tar.gz`
+- `pifcmap-reference-plant17-v2026.04.23.tar.gz.sha256`
 
 ```bash
+sha256sum -c pifcmap-reference-plant17-v2026.04.23.tar.gz.sha256
+tar -xzf pifcmap-reference-plant17-v2026.04.23.tar.gz
 pifcmap ref register plant17_v2026.04.23 /path/to/reference_bundle
 pifcmap ref check plant17_v2026.04.23
 ```
