@@ -1,0 +1,18 @@
+canonical_code	scientific_name	uniprot_code	extra_aliases
+arath	Arabidopsis thaliana	ARATH	Arabidopsis_thaliana
+atrich	Amborella trichopoda	AMBTC	Amborella_trichopoda
+bdist	Brachypodium distachyon	BRADI	Brachypodium_distachyon
+bnapus	Brassica napus	BRANA	Brassica_napus
+gmax	Glycine max	SOYBN	Glycine_max
+hvulg	Hordeum vulgare	HORVU	Hordeum_vulgare
+mpoly	Marchantia polymorpha	MARPO	Marchantia_polymorpha
+mtrunc	Medicago truncatula	MEDTR	Medicago_truncatula
+osat_jap	Oryza sativa japonica group	ORYSJ	Oryza_sativa_japonica_group;Oryza_sativa_japonica;Oryza_sativa_subsp._japonica
+osat_zs97	Oryza sativa ZS97	ORYSI	Oryza_sativa_ZS97;Oryza_sativa_indica_group
+ppatens	Physcomitrium patens	PHYPA	Physcomitrium_patens
+sbicol	Sorghum bicolor	SORBI	Sorghum_bicolor
+slyc	Solanum lycopersicum	SOLLC	Solanum_lycopersicum
+smoell	Selaginella moellendorffii	SELML	Selaginella_moellendorffii
+stub	Solanum tuberosum	SOLTU	Solanum_tuberosum
+taes	Triticum aestivum	WHEAT	Triticum_aestivum
+zmays	Zea mays	MAIZE	Zea_mays

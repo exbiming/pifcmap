@@ -1,0 +1,44 @@
+{% set name = "pifcmap" %}
+{% set version = "0.1.0" %}
+
+package:
+  name: {{ name|lower }}
+  version: {{ version }}
+
+source:
+  path: ..
+
+build:
+  noarch: python
+  script: bash build.sh
+  entry_points:
+    - pifcmap = pifcmap.cli:main
+
+requirements:
+  host:
+    - python >=3.10
+    - pip
+    - setuptools >=68
+    - wheel
+  run:
+    - python >=3.10
+    - numpy >=1.24
+    - pandas >=2.0
+    - scipy >=1.10
+    - numba >=0.58
+    - localcider >=0.1.21
+
+test:
+  commands:
+    - pifcmap --version
+    - pifcmap predict -h
+
+about:
+  home: https://github.com/exbiming/pifcmap
+  license: MIT
+  license_file: LICENSE
+  summary: Map plant IDRs onto a frozen cross-species grammar atlas and pIFC classes.
+
+extra:
+  recipe-maintainers:
+    - exbiming

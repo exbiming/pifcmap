@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pifcmap"
+version = "0.1.0"
+description = "Map plant IDRs onto a frozen cross-species grammar atlas and pIFC classes."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+authors = [
+  {name = "exbiming", email = "2178043959@qq.com"}
+]
+maintainers = [
+  {name = "exbiming", email = "2178043959@qq.com"}
+]
+keywords = ["bioinformatics", "intrinsically disordered regions", "plant", "protein", "pIFC"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+  "numpy>=1.24",
+  "pandas>=2.0",
+  "scipy>=1.10",
+  "numba>=0.58",
+  "localcider>=0.1.21",
+]
+
+[project.scripts]
+pifcmap = "pifcmap.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/exbiming/pifcmap"
+Repository = "https://github.com/exbiming/pifcmap"
+Issues = "https://github.com/exbiming/pifcmap/issues"
+Documentation = "https://github.com/exbiming/pifcmap/tree/main/docs"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pifcmap = ["resources/*.tsv"]
