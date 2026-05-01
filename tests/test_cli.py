@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from pifcmap.cli import build_parser, main
+from pifcmap.backends.run_stage09_predictor_v3 import resolve_reference_manifest_path
 from pifcmap.predict import resolve_mode_args
 from pifcmap.reference import check_reference_dir, register_reference
 
@@ -72,3 +73,12 @@ def test_reference_check_and_register(tmp_path):
 
     target = register_reference("plant17_test", str(source), root=tmp_path / "refs")
     assert target.is_symlink()
+
+
+def test_predictor_resolves_reference_relative_manifest_paths(tmp_path):
+    reference_dir = tmp_path / "reference"
+    reference_dir.mkdir()
+    assert resolve_reference_manifest_path(reference_dir, "source_files/arath/centroids.tsv") == (
+        reference_dir / "source_files/arath/centroids.tsv"
+    )
+    assert resolve_reference_manifest_path(reference_dir, "/abs/path/centroids.tsv").as_posix() == "/abs/path/centroids.tsv"

@@ -471,11 +471,19 @@ def empty_function_entry() -> dict[str, object]:
     }
 
 
-def load_cluster_function_lookup(manifest_df: pd.DataFrame) -> dict[tuple[str, str], dict[str, object]]:
+def resolve_reference_manifest_path(reference_dir: Path, value: object) -> Path:
+    path = Path(str(value)).expanduser()
+    return path if path.is_absolute() else reference_dir / path
+
+
+def load_cluster_function_lookup(
+    manifest_df: pd.DataFrame,
+    reference_dir: Path,
+) -> dict[tuple[str, str], dict[str, object]]:
     lookup: dict[tuple[str, str], dict[str, object]] = {}
     for _, manifest_row in manifest_df.iterrows():
         species = str(manifest_row["species"])
-        stage7_dir = Path(str(manifest_row["stage7_dir"]))
+        stage7_dir = resolve_reference_manifest_path(reference_dir, manifest_row["stage7_dir"])
         for source, (filename, terms_col, count_col) in FUNCTION_SOURCES.items():
             path = stage7_dir / filename
             if not path.exists():
@@ -1049,9 +1057,11 @@ def load_species_cache(
     cache: dict[str, dict[str, object]] = {}
     for _, row in manifest_df.iterrows():
         species = row["species"]
-        centroids = pd.read_csv(row["centroid_path"], sep="\t").copy()
+        centroid_path = resolve_reference_manifest_path(reference_dir, row["centroid_path"])
+        prior_path = resolve_reference_manifest_path(reference_dir, row["prior_path"])
+        centroids = pd.read_csv(centroid_path, sep="\t").copy()
         centroids["cluster_label"] = centroids["cluster"].map(lambda value: f"Cluster_{int(value):02d}")
-        prior_df = pd.read_csv(row["prior_path"], sep="\t")
+        prior_df = pd.read_csv(prior_path, sep="\t")
         mean_map = dict(zip(prior_df["Feature"], prior_df["Mean"]))
         std_map = dict(zip(prior_df["Feature"], prior_df["Std"]))
         prior_mean_vec = np.array([mean_map[feature] for feature in compositional_features], dtype=float)
@@ -1645,7 +1655,7 @@ def main() -> None:
     cluster_score_calibrator = load_cluster_score_calibrator(reference_dir)
     cluster_function_reranker = load_cluster_function_reranker(reference_dir)
     selected_cluster_species = resolve_cluster_scope_species(args, reference_manifest)
-    cluster_function_lookup = load_cluster_function_lookup(reference_manifest)
+    cluster_function_lookup = load_cluster_function_lookup(reference_manifest, reference_dir)
     pifc_function_lookup = load_pifc_function_lookup(reference_dir, project_root)
 
     bad_residues = runtime_state["BAD_RESIDUES"]
