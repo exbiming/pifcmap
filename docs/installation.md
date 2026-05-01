@@ -1,8 +1,15 @@
 # Installation
 
-Current pre-release install paths.
+This document describes the private pre-release install path. Public package channels are not final yet.
 
-## Recommended fresh install
+## Requirements
+
+- Linux or WSL.
+- `mamba` or `conda`.
+- Git with SSH access to `git@github.com:exbiming/pifcmap.git`.
+- GitHub CLI `gh` for the easiest private Release asset download, or browser access to the private Release page.
+
+## Recommended Fresh Install
 
 ```bash
 git clone git@github.com:exbiming/pifcmap.git
@@ -13,9 +20,9 @@ conda activate pifcmap
 pifcmap --version
 ```
 
-The environment file installs the package itself with `pip -e .`; no separate `pip install -e .` step is required.
+The environment file installs pIFCmap itself with `pip -e .`. Do not run a second `pip install -e .` unless you intentionally manage the environment yourself.
 
-For an isolated test environment name:
+## Use A Different Environment Name
 
 ```bash
 mamba env create -n pifcmap1 -f environment.yml
@@ -23,34 +30,18 @@ conda activate pifcmap1
 pifcmap --version
 ```
 
-## Source install into an existing environment
+## Source Install Into An Existing Environment
 
-Only use this path if you already manage Python dependencies yourself:
+Only use this path if you already manage compatible Python dependencies yourself:
 
 ```bash
 conda activate pifcmap
 pip install -e .
 ```
 
-## Server-side validated install
+## Reference Setup
 
-The current server validation was done in:
-
-- conda env: `pifcmap`
-- code path: `/mnt/usr/xcm/Documents/Plant_IDR_grammer/code/pifcmap`
-
-Validated commands:
-
-```bash
-conda run -n pifcmap pifcmap --version
-conda run -n pifcmap pifcmap --help
-conda run -n pifcmap pifcmap predict -h
-conda run -n pifcmap pifcmap ref -h
-```
-
-## Reference setup
-
-The package does not embed references. Download the private `v0.1.0` Release asset and register it:
+pIFCmap keeps code and reference data separate. Download and register the Plant17 reference bundle:
 
 ```bash
 mkdir -p references
@@ -66,28 +57,47 @@ pifcmap ref register plant17_v2026.04.23 references/pifcmap-reference-plant17-v2
 pifcmap ref check plant17_v2026.04.23
 ```
 
-By default presets are stored under:
+By default, registered presets are symlinks under:
 
 ```text
 ~/.pifcmap/references
 ```
 
-Override this location with:
+To use another registry root:
 
 ```bash
 export PIFCMAP_REFERENCE_ROOT=/path/to/reference_root
 ```
 
-Protein mode also needs a validated patched MobiDB-lite entry point:
+## Protein Mode Dependency
+
+IDR mode does not need MobiDB-lite. Protein mode does:
 
 ```bash
 export PIFCMAP_MOBIDB_BIN=/path/to/mobidb_lite/__main__.py
 ```
 
-## Future package channels
+or pass it on each run:
+
+```bash
+pifcmap predict -i proteins.fa -o out -m prot -r plant17_v2026.04.23 --mobidb-bin /path/to/mobidb_lite/__main__.py
+```
+
+## Validate The Install
+
+```bash
+pifcmap --help
+pifcmap predict -h
+pifcmap ref -h
+pifcmap ref check plant17_v2026.04.23
+```
+
+Then run the smoke test in `docs/quickstart.md`.
+
+## Future Package Channels
 
 - GitHub source repository
-- GitHub release tarball
+- GitHub Release source tarball
 - Bioconda recipe submission
 
-The frozen reference bundle is not embedded inside the package. Users must supply a reference path or later use a dedicated reference-management workflow.
+The frozen reference bundle will remain separate from the source package.

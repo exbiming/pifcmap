@@ -1,8 +1,14 @@
 # pIFCmap
 
-`pIFCmap` maps plant intrinsically disordered regions (IDRs) onto a frozen cross-species grammar atlas and reports related plant IDR Functional Classes (pIFCs).
+`pIFCmap` maps plant intrinsically disordered regions (IDRs) to a frozen pan-plant IDR grammar atlas and reports related plant IDR Functional Classes (pIFCs).
 
-This repository contains the command-line software wrapper around the frozen stage09 predictor. The reference bundle is distributed separately so that code versions and atlas versions remain explicit.
+Use it when you have plant IDR sequences, or full-length plant proteins, and want a reproducible first-pass answer to:
+
+- Which reference plant grammar clusters are closest to my IDR?
+- What GO/KEGG functions are associated with those reference clusters?
+- Does my IDR look like one of the frozen pIFC classes?
+
+`pIFCmap` is a sequence-level predictor. It is not a replacement for rebuilding the full species-level stage01-stage08 atlas from a complete proteome.
 
 ## Status
 
@@ -11,20 +17,30 @@ Current release state: private pre-release.
 Implemented:
 
 - installable Python package
-- `pifcmap` console command
-- `pifcmap predict`
-- `pifcmap ref list`
-- `pifcmap ref check`
-- `pifcmap ref register`
-- IDR-mode prediction
-- protein-mode prediction through an explicitly supplied patched MobiDB-lite runtime
+- `pifcmap` command-line interface
+- IDR FASTA prediction
+- full-length protein FASTA prediction through a supplied patched MobiDB-lite runtime
+- local reference bundle registration and validation
+- portable Plant17 reference bundle as a GitHub Release asset
 
-Not yet public-release complete:
+Not yet complete:
 
+- public release wording
 - Bioconda submission
-- paper citation
+- final manuscript citation
+
+## Inputs
+
+`pifcmap predict` supports two input modes:
+
+- `-m idr`: the FASTA records are already IDR sequences.
+- `-m prot`: the FASTA records are full-length proteins; pIFCmap first calls IDRs with a validated patched MobiDB-lite entry point.
+
+IDR-mode sequences containing unsupported residues, including `*`, `X`, `U`, `Z`, `J`, `B`, or `O`, are rejected before prediction. Clean records in the same FASTA continue to run.
 
 ## Install
+
+The current private repository uses SSH access.
 
 ```bash
 git clone git@github.com:exbiming/pifcmap.git
@@ -35,12 +51,16 @@ conda activate pifcmap
 pifcmap --version
 ```
 
-## Reference Setup
+The environment file installs pIFCmap itself with `pip -e .`; no separate `pip install -e .` step is needed.
 
-The frozen reference bundle is not embedded in this source repository. The private `v0.1.0` GitHub Release includes:
+## Download And Register The Reference
+
+The code repository does not contain the frozen Plant17 reference bundle. Download it from the private `v0.1.0` GitHub Release:
 
 - `pifcmap-reference-plant17-v2026.04.23.tar.gz`
 - `pifcmap-reference-plant17-v2026.04.23.tar.gz.sha256`
+
+With GitHub CLI:
 
 ```bash
 mkdir -p references
@@ -56,12 +76,16 @@ pifcmap ref register plant17_v2026.04.23 references/pifcmap-reference-plant17-v2
 pifcmap ref check plant17_v2026.04.23
 ```
 
-## Predict IDRs
+If `gh` is not available, download the two files from the GitHub Release page after logging in, put them under `references/`, then run the `sha256sum`, `tar`, `ref register`, and `ref check` commands above.
+
+## Quick Smoke Test
+
+Run the bundled IDR example first:
 
 ```bash
 pifcmap predict \
   -i tests/data/mini_idr.fa \
-  -o pifcmap_out \
+  -o pifcmap_smoke_out \
   -m idr \
   -r plant17_v2026.04.23 \
   -C global \
@@ -71,37 +95,65 @@ pifcmap predict \
   -t 8
 ```
 
-Replace `tests/data/mini_idr.fa` with your own IDR FASTA after this smoke test passes.
+After this passes, replace `tests/data/mini_idr.fa` with your own IDR FASTA.
 
 ## Predict Full-Length Proteins
 
-Protein mode requires a validated patched MobiDB-lite entry point.
+Protein mode requires a validated patched MobiDB-lite entry point:
 
 ```bash
 pifcmap predict \
   -i proteins.fa \
-  -o pifcmap_out \
+  -o pifcmap_protein_out \
   -m prot \
   -r plant17_v2026.04.23 \
   --mobidb-bin /path/to/mobidb_lite/__main__.py
 ```
 
+You can also set:
+
+```bash
+export PIFCMAP_MOBIDB_BIN=/path/to/mobidb_lite/__main__.py
+```
+
 ## Main Outputs
 
-- `pifcmap_cluster_predictions.tsv`
-- `pifcmap_summary.tsv`
-- `pifcmap_pifc_candidates.tsv`
-- `pifcmap_pifc_calls.tsv`
-- `pifcmap_run_metadata.json`
+User-facing files use the selected prefix, default `pifcmap`:
 
-## Important Parameters
+- `pifcmap_cluster_predictions.tsv`: top reference cluster/function hits.
+- `pifcmap_summary.tsv`: one-row-per-query summary.
+- `pifcmap_pifc_candidates.tsv`: candidate pIFC scores.
+- `pifcmap_pifc_calls.tsv`: formal pIFC calls after the cutoff.
+- `pifcmap_run_metadata.json`: command and reference metadata.
 
-- `-P, --pifc-cutoff`: formal pIFC call threshold, default `0.85`
-- `-C, --cluster-scope`: cluster/function output scope
-- `-S, --selected-species`: selected reference species for near-relative cluster output
-- `-K, --cluster-topk`: user-facing cluster hit count, current range `1-3`
-- `-t, --threads`: worker processes
-- `-n, --num-scrambles`: NARDINI-style scramble count
+The pIFC prediction always uses the full frozen 17-species reference panel. `--cluster-scope` only changes the cluster/function output.
+
+## Common Options
+
+- `-P, --pifc-cutoff`: formal pIFC call threshold, default `0.85`.
+- `-C, --cluster-scope`: `global` for all reference species or `selected` for chosen near-relative species.
+- `-S, --selected-species`: comma-separated reference species, required with `-C selected`.
+- `-K, --cluster-topk`: number of user-facing cluster hits, current range `1-3`.
+- `-t, --threads`: worker processes.
+- `-n, --num-scrambles`: NARDINI-style scramble count; the validated default is `100000`.
+- `-M, --min-cluster-score`: display filter for cluster output only; it does not change pIFC prediction.
+
+## Troubleshooting
+
+- `Reference not found`: run `pifcmap ref list` and `pifcmap ref check plant17_v2026.04.23`, or pass a reference directory path with `-r`.
+- `gh release download` fails: confirm GitHub CLI is installed, authenticated, and has access to the private repository.
+- Protein mode fails before prediction: provide `--mobidb-bin` or set `PIFCMAP_MOBIDB_BIN`.
+- Some IDRs are missing from output: check `input_idrs/input_idrs_rejected_bad_residue.tsv` for unsupported residues.
+- `--cluster-scope selected` fails: add `--selected-species`, for example `--selected-species arath,osat_jap`.
+- Reusing an output directory is allowed, but inspect `pifcmap_run_metadata.json` to confirm the command and reference used for the current run.
+
+## More Documentation
+
+- `docs/quickstart.md`: shortest end-to-end example.
+- `docs/installation.md`: install and reference setup details.
+- `docs/cli.md`: command-line option summary.
+- `docs/outputs.md`: output file meanings.
+- `docs/reference.md`: reference bundle management.
 
 ## Citation
 

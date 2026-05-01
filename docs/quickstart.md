@@ -1,6 +1,8 @@
 # Quickstart
 
-## Install
+This is the shortest end-to-end path for a private pre-release user.
+
+## 1. Install
 
 ```bash
 git clone git@github.com:exbiming/pifcmap.git
@@ -11,7 +13,7 @@ conda activate pifcmap
 pifcmap --version
 ```
 
-## Reference
+## 2. Download The Reference
 
 ```bash
 mkdir -p references
@@ -28,7 +30,9 @@ pifcmap ref list
 pifcmap ref check plant17_v2026.04.23
 ```
 
-## Smoke test
+If you do not use `gh`, download the `.tar.gz` and `.sha256` files from the private GitHub Release page, place both files under `references/`, and continue from `sha256sum -c`.
+
+## 3. Run The Bundled IDR Smoke Test
 
 ```bash
 pifcmap predict \
@@ -43,9 +47,32 @@ pifcmap predict \
   -t 8
 ```
 
-Replace `tests/data/mini_idr.fa` with your own IDR FASTA after this smoke test passes.
+The main result files are:
 
-Protein-input example:
+- `pifcmap_smoke_out/pifcmap_cluster_predictions.tsv`
+- `pifcmap_smoke_out/pifcmap_summary.tsv`
+- `pifcmap_smoke_out/pifcmap_pifc_candidates.tsv`
+- `pifcmap_smoke_out/pifcmap_pifc_calls.tsv`
+- `pifcmap_smoke_out/pifcmap_run_metadata.json`
+
+## 4. Run Your Own IDR FASTA
+
+```bash
+pifcmap predict \
+  -i my_idrs.fa \
+  -o my_idr_prediction_out \
+  -m idr \
+  -r plant17_v2026.04.23 \
+  -C global \
+  -K 3 \
+  -P 0.85 \
+  -n 100000 \
+  -t 8
+```
+
+## 5. Optional Full-Length Protein Mode
+
+Protein mode first calls IDRs with a validated patched MobiDB-lite entry point:
 
 ```bash
 pifcmap predict \
@@ -53,19 +80,11 @@ pifcmap predict \
   -o protein_prediction_out \
   -m prot \
   -r plant17_v2026.04.23 \
-  --mobidb-bin /path/to/mobidb_lite_main.py
+  --mobidb-bin /path/to/mobidb_lite/__main__.py
 ```
-
-Output focus:
-
-- `<prefix>_cluster_predictions.tsv`
-- `<prefix>_summary.tsv`
-- `<prefix>_pifc_candidates.tsv`
-- `<prefix>_pifc_calls.tsv`
-- `<prefix>_run_metadata.json`
 
 Notes:
 
 - `--mode` and `--input-type` are compatibility aliases; if both are supplied they must agree.
-- `--cluster-topk` is limited to `1-3` in this release because the frozen stage09 reference emits top3 cluster candidates.
-- `--min-cluster-score` is a display filter and does not change pIFC prediction.
+- `--cluster-topk` is limited to `1-3` in this release.
+- `--min-cluster-score` filters displayed cluster hits only; it does not change pIFC prediction.

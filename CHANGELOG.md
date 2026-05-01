@@ -7,3 +7,4 @@
 - Added `pifcmap ref list`, `pifcmap ref check`, and `pifcmap ref register`.
 - Added stage09 backend packaging and pIFC acceptance threshold override.
 - Added basic installation, CLI, reference, and output documentation.
+- Improved pre-release user documentation and CLI help for installation, reference setup, prediction modes, outputs, and troubleshooting.

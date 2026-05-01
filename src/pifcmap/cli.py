@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import textwrap
 
 from .predict import run_predict
 from .reference import PIFCMapError, check_reference_dir, list_references, register_reference, resolve_reference
@@ -12,14 +13,26 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pifcmap",
         description="Map plant IDRs onto cross-species grammar clusters and pIFC classes.",
-        epilog="Quick start: pifcmap predict -i query.fa -o out -m idr -r /path/to/reference_bundle",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=textwrap.dedent(
+            """\
+            Typical workflow:
+              1. pifcmap ref check plant17_v2026.04.23
+              2. pifcmap predict -i my_idrs.fa -o out -m idr -r plant17_v2026.04.23
+
+            Use 'pifcmap ref register' first if the Plant17 reference preset is not installed.
+            """
+        ),
     )
     parser.add_argument("--version", action="store_true", help="Print pIFCmap version and exit.")
     parser.add_argument("-V", action="store_true", dest="version_short", help="Short version flag.")
 
     subparsers = parser.add_subparsers(dest="command")
-    predict = subparsers.add_parser("predict", help="Run stage09-backed prediction.")
-    predict.add_argument("-i", "--input", required=True, help="Input FASTA.")
+    predict = subparsers.add_parser(
+        "predict",
+        help="Predict cluster/function and pIFC assignments for IDR or protein FASTA input.",
+    )
+    predict.add_argument("-i", "--input", required=True, help="Input FASTA file.")
     predict.add_argument("-o", "--outdir", required=True, help="Output directory.")
     predict.add_argument(
         "-m",
@@ -33,24 +46,24 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["idr", "protein"],
         help="Compatibility alias for --mode.",
     )
-    predict.add_argument("-r", "--reference", default="", help="Reference bundle path or preset name.")
-    predict.add_argument("-t", "--threads", type=int, default=8, help="Worker processes.")
-    predict.add_argument("-n", "--num-scrambles", type=int, default=100000, help="Patterning scramble count.")
+    predict.add_argument("-r", "--reference", default="", help="Reference preset name or bundle path, e.g. plant17_v2026.04.23.")
+    predict.add_argument("-t", "--threads", type=int, default=8, help="Worker processes. Default: 8.")
+    predict.add_argument("-n", "--num-scrambles", type=int, default=100000, help="NARDINI-style patterning scramble count. Default: 100000.")
     predict.add_argument(
         "-C",
         "--cluster-scope",
         default="global",
         choices=["global", "selected", "selected-species", "selected_species"],
-        help="Cluster/function output scope.",
+        help="Cluster/function output scope. pIFC prediction always uses the full reference panel.",
     )
-    predict.add_argument("-S", "--selected-species", default="", help="Comma-separated selected species.")
-    predict.add_argument("-K", "--cluster-topk", type=int, default=3, help="User-facing cluster top-k, current range 1-3.")
-    predict.add_argument("-P", "--pifc-cutoff", type=float, default=0.85, help="Formal pIFC call threshold.")
+    predict.add_argument("-S", "--selected-species", default="", help="Comma-separated selected species; required with --cluster-scope selected.")
+    predict.add_argument("-K", "--cluster-topk", type=int, default=3, help="Displayed cluster hits per query, current range 1-3. Default: 3.")
+    predict.add_argument("-P", "--pifc-cutoff", type=float, default=0.85, help="Formal pIFC call threshold. Default: 0.85.")
     predict.add_argument("-A", "--audit-level", choices=["compact", "full"], default="compact", help="Audit output detail.")
     predict.add_argument("-v", "--verbose", action="store_true", help="Verbose wrapper logging.")
-    predict.add_argument("--mobidb-bin", default="", help="Path to validated patched MobiDB-lite main entry.")
-    predict.add_argument("-M", "--min-cluster-score", type=float, default=None, help="Display filter only.")
-    predict.add_argument("--prefix", default="pifcmap", help="User-facing output prefix.")
+    predict.add_argument("--mobidb-bin", default="", help="Path to validated patched MobiDB-lite main entry for protein mode.")
+    predict.add_argument("-M", "--min-cluster-score", type=float, default=None, help="Display filter for cluster hits only; does not change pIFC prediction.")
+    predict.add_argument("--prefix", default="pifcmap", help="User-facing output prefix. Default: pifcmap.")
 
     ref = subparsers.add_parser("ref", help="Manage local pIFCmap reference bundles.")
     ref_subparsers = ref.add_subparsers(dest="ref_command")

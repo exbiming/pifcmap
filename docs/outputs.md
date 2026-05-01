@@ -1,15 +1,48 @@
 # Outputs
 
-`pIFCmap predict` writes the original stage09 audit outputs and user-facing files with the selected prefix.
+`pifcmap predict` writes backend audit files and user-facing files. Most users should start with the user-facing files, which use the selected prefix. The default prefix is `pifcmap`.
 
-Main user-facing files:
+## Main User-Facing Files
 
-- `<prefix>_cluster_predictions.tsv`
-- `<prefix>_summary.tsv`
-- `<prefix>_pifc_candidates.tsv`
-- `<prefix>_pifc_calls.tsv`
-- `<prefix>_run_metadata.json`
+- `<prefix>_summary.tsv`: one row per query IDR; best cluster hit, pIFC call, top pIFC candidate, and concise function summaries.
+- `<prefix>_cluster_predictions.tsv`: displayed reference cluster/function hits after `--cluster-topk` and optional `--min-cluster-score` filtering.
+- `<prefix>_pifc_candidates.tsv`: pIFC candidate scores for each query.
+- `<prefix>_pifc_calls.tsv`: formal pIFC calls after the `--pifc-cutoff` threshold.
+- `<prefix>_run_metadata.json`: pIFCmap version, reference path, mode, threshold, thread count, and run options.
 
-The cluster output may be filtered by `--min-cluster-score`. When this filter is used, the user-facing summary is rebuilt so that the best-cluster columns match the filtered cluster table.
+## Cluster Output
 
-The pIFC output is not controlled by `--cluster-scope`; pIFC prediction always uses the full frozen 17-species reference panel.
+Cluster/function output answers: which frozen reference clusters are closest to the query, and what functions those clusters are associated with.
+
+Important behavior:
+
+- `--cluster-topk` controls how many cluster hits are displayed, current range `1-3`.
+- `--min-cluster-score` filters displayed cluster hits only.
+- `<prefix>_summary.tsv` is rebuilt after these filters so summary cluster fields match `<prefix>_cluster_predictions.tsv`.
+- `--cluster-scope global` uses all reference species.
+- `--cluster-scope selected` requires `--selected-species` and reports hits within the chosen reference species.
+
+## pIFC Output
+
+pIFC prediction answers: does the query look like one of the frozen plant IDR Functional Classes?
+
+Important behavior:
+
+- pIFC prediction always uses the full frozen 17-species reference panel.
+- `--cluster-scope` does not change pIFC prediction.
+- `--pifc-cutoff` controls formal pIFC calls. The default is `0.85`.
+- Candidates can exist even when there is no formal call.
+
+## Rejected Inputs
+
+For IDR-mode FASTA input, unsupported residues are written under:
+
+```text
+<outdir>/input_idrs/input_idrs_rejected_bad_residue.tsv
+```
+
+Unsupported residues currently include `*`, `X`, `U`, `Z`, `J`, `B`, and `O`. Clean records from the same FASTA continue to run.
+
+## Audit Files
+
+The output directory may also contain backend audit files such as `per_species_top3_clusters.tsv` or `per_query_summary.tsv`. These are useful for debugging and manuscript traceability, but the `<prefix>_*` files are the stable user-facing outputs.
