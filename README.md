@@ -27,8 +27,9 @@ Not yet public-release complete:
 ## Install
 
 ```bash
-git clone https://github.com/exbiming/pifcmap.git
+git clone git@github.com:exbiming/pifcmap.git
 cd pifcmap
+git checkout v0.1.0
 mamba env create -f environment.yml
 conda activate pifcmap
 pifcmap --version
@@ -42,9 +43,16 @@ The frozen reference bundle is not embedded in this source repository. The priva
 - `pifcmap-reference-plant17-v2026.04.23.tar.gz.sha256`
 
 ```bash
+mkdir -p references
+gh release download v0.1.0 \
+  --repo exbiming/pifcmap \
+  --pattern 'pifcmap-reference-plant17-v2026.04.23.tar.gz*' \
+  --dir references
+cd references
 sha256sum -c pifcmap-reference-plant17-v2026.04.23.tar.gz.sha256
 tar -xzf pifcmap-reference-plant17-v2026.04.23.tar.gz
-pifcmap ref register plant17_v2026.04.23 /path/to/reference_bundle
+cd ..
+pifcmap ref register plant17_v2026.04.23 references/pifcmap-reference-plant17-v2026.04.23
 pifcmap ref check plant17_v2026.04.23
 ```
 
@@ -52,7 +60,7 @@ pifcmap ref check plant17_v2026.04.23
 
 ```bash
 pifcmap predict \
-  -i query_idrs.fa \
+  -i tests/data/mini_idr.fa \
   -o pifcmap_out \
   -m idr \
   -r plant17_v2026.04.23 \
@@ -62,6 +70,8 @@ pifcmap predict \
   -n 100000 \
   -t 8
 ```
+
+Replace `tests/data/mini_idr.fa` with your own IDR FASTA after this smoke test passes.
 
 ## Predict Full-Length Proteins
 

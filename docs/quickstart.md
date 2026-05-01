@@ -1,42 +1,58 @@
 # Quickstart
 
+## Install
+
 ```bash
-pifcmap --help
-pifcmap ref -h
-pifcmap predict -i query.fa -o out -m idr -r /path/to/reference_bundle
+git clone git@github.com:exbiming/pifcmap.git
+cd pifcmap
+git checkout v0.1.0
+mamba env create -f environment.yml
+conda activate pifcmap
+pifcmap --version
 ```
 
-Reference registration:
+## Reference
 
 ```bash
-pifcmap ref register plant17_v2026.04.23 /path/to/reference_bundle
+mkdir -p references
+gh release download v0.1.0 \
+  --repo exbiming/pifcmap \
+  --pattern 'pifcmap-reference-plant17-v2026.04.23.tar.gz*' \
+  --dir references
+cd references
+sha256sum -c pifcmap-reference-plant17-v2026.04.23.tar.gz.sha256
+tar -xzf pifcmap-reference-plant17-v2026.04.23.tar.gz
+cd ..
+pifcmap ref register plant17_v2026.04.23 references/pifcmap-reference-plant17-v2026.04.23
 pifcmap ref list
 pifcmap ref check plant17_v2026.04.23
 ```
 
-Canonical server example:
+## Smoke test
 
 ```bash
 pifcmap predict \
-  -i query.fa \
-  -o outdir \
+  -i tests/data/mini_idr.fa \
+  -o pifcmap_smoke_out \
   -m idr \
   -r plant17_v2026.04.23 \
   -C global \
   -K 3 \
   -P 0.85 \
   -n 100000 \
-  -t 20
+  -t 8
 ```
+
+Replace `tests/data/mini_idr.fa` with your own IDR FASTA after this smoke test passes.
 
 Protein-input example:
 
 ```bash
 pifcmap predict \
   -i proteins.fa \
-  -o outdir \
+  -o protein_prediction_out \
   -m prot \
-  -r /path/to/reference_bundle \
+  -r plant17_v2026.04.23 \
   --mobidb-bin /path/to/mobidb_lite_main.py
 ```
 

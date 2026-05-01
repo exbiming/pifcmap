@@ -3,7 +3,7 @@
 ## Prediction
 
 ```bash
-pifcmap predict -i query.fa -o out -m idr -r plant17_v2026.04.23
+pifcmap predict -i tests/data/mini_idr.fa -o pifcmap_smoke_out -m idr -r plant17_v2026.04.23
 ```
 
 Important flags:
@@ -13,7 +13,7 @@ Important flags:
 - `-r, --reference`
 - `-t, --threads`
 - `-n, --num-scrambles`
-- `-C, --cluster-scope {global,selected}`
+- `-C, --cluster-scope {global,selected,selected-species,selected_species}`
 - `-S, --selected-species`
 - `-K, --cluster-topk`
 - `-P, --pifc-cutoff`
@@ -26,5 +26,5 @@ Important flags:
 ```bash
 pifcmap ref list
 pifcmap ref check plant17_v2026.04.23
-pifcmap ref register plant17_v2026.04.23 /path/to/reference_bundle
+pifcmap ref register plant17_v2026.04.23 references/pifcmap-reference-plant17-v2026.04.23
 ```

@@ -5,8 +5,9 @@ Current pre-release install paths.
 ## Recommended fresh install
 
 ```bash
-git clone https://github.com/exbiming/pifcmap.git
+git clone git@github.com:exbiming/pifcmap.git
 cd pifcmap
+git checkout v0.1.0
 mamba env create -f environment.yml
 conda activate pifcmap
 pifcmap --version
@@ -49,10 +50,19 @@ conda run -n pifcmap pifcmap ref -h
 
 ## Reference setup
 
-The first code cut does not download references automatically. Register an existing reference directory:
+The package does not embed references. Download the private `v0.1.0` Release asset and register it:
 
 ```bash
-pifcmap ref register plant17_v2026.04.23 /path/to/reference_bundle
+mkdir -p references
+gh release download v0.1.0 \
+  --repo exbiming/pifcmap \
+  --pattern 'pifcmap-reference-plant17-v2026.04.23.tar.gz*' \
+  --dir references
+cd references
+sha256sum -c pifcmap-reference-plant17-v2026.04.23.tar.gz.sha256
+tar -xzf pifcmap-reference-plant17-v2026.04.23.tar.gz
+cd ..
+pifcmap ref register plant17_v2026.04.23 references/pifcmap-reference-plant17-v2026.04.23
 pifcmap ref check plant17_v2026.04.23
 ```
 
