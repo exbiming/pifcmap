@@ -57,6 +57,24 @@ def _best_cluster_hit(hits: list[dict[str, object]]) -> dict[str, object]:
     return max(hits, key=sort_key)
 
 
+def _prepare_summary_cluster_columns(summary_df: pd.DataFrame) -> pd.DataFrame:
+    cluster_columns = [
+        "cluster_top_hits",
+        "best_cluster_species",
+        "best_cluster_label",
+        "best_cluster_confidence_score",
+        "best_cluster_confidence_label",
+        "best_cluster_margin_d_min",
+        "best_cluster_distance",
+        "best_cluster_ood_status",
+        "best_cluster_hit",
+    ]
+    for col in cluster_columns:
+        if col in summary_df.columns:
+            summary_df[col] = summary_df[col].astype(object)
+    return summary_df
+
+
 def build_user_facing_outputs(
     output_dir: Path,
     prefix: str = DEFAULT_OUTPUT_PREFIX,
@@ -95,6 +113,7 @@ def build_user_facing_outputs(
     if summary_path.exists():
         summary_df = pd.read_csv(summary_path, sep="\t")
         if cluster_df is not None and "query_id" in summary_df.columns:
+            summary_df = _prepare_summary_cluster_columns(summary_df)
             top_by_query = _ordered_cluster_hits(cluster_df)
             for idx, row in summary_df.iterrows():
                 hits = top_by_query.get(str(row["query_id"]), [])

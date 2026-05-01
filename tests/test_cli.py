@@ -143,7 +143,7 @@ def test_report_rebuilds_summary_after_cluster_topk(tmp_path):
                 "best_cluster_hit": "old",
             }
         ]
-    ).to_csv(tmp_path / "stage09_user_summary.tsv", sep="\t", index=False)
+    ).astype("string").to_csv(tmp_path / "stage09_user_summary.tsv", sep="\t", index=False)
 
     build_user_facing_outputs(tmp_path, cluster_topk=1)
 
@@ -152,6 +152,7 @@ def test_report_rebuilds_summary_after_cluster_topk(tmp_path):
     assert cluster_df["nearest_cluster_label"].tolist() == ["Cluster_1"]
     assert summary_df.loc[0, "cluster_top_hits"] == "arath|Cluster_1:high/0.9"
     assert summary_df.loc[0, "best_cluster_label"] == "Cluster_1"
+    assert float(summary_df.loc[0, "best_cluster_confidence_score"]) == 0.9
 
 
 def test_report_removes_stale_public_outputs_when_backend_has_no_prediction_tables(tmp_path):
