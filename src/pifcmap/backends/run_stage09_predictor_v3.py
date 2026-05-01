@@ -92,6 +92,26 @@ FUNCTION_SOURCES = {
     "GO_CC": ("go_cc_enrichment_all_clusters.tsv", "go_cc_terms", "go_cc_term_n"),
     "KEGG": ("kegg_enrichment_all_clusters.tsv", "kegg_terms", "kegg_term_n"),
 }
+STALE_PREDICTION_OUTPUTS = [
+    "stage09_user_cluster_predictions.tsv",
+    "stage09_user_summary.tsv",
+    "per_query_pifc_candidates.tsv",
+    "per_query_pifc_calls.tsv",
+    "per_species_top3_clusters.tsv",
+    "per_species_nearest_clusters.tsv",
+    "per_query_summary.tsv",
+    "per_all_reference_clusters.tsv.gz",
+    "per_species_query_90d.tsv.gz",
+    "reference_cluster_function_lookup.tsv",
+    "stage09_cluster_scope_species.tsv",
+]
+
+
+def clear_backend_prediction_outputs(output_dir: Path) -> None:
+    for name in STALE_PREDICTION_OUTPUTS:
+        path = output_dir / name
+        if path.exists() or path.is_symlink():
+            path.unlink()
 
 
 def parse_args() -> argparse.Namespace:
@@ -1674,6 +1694,7 @@ def main() -> None:
         source_mode = "full_protein_fasta"
 
     if query_df.empty:
+        clear_backend_prediction_outputs(output_dir)
         summary = pd.DataFrame(
             [
                 {

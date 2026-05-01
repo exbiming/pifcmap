@@ -47,6 +47,16 @@ MANIFEST_PATH_COLUMNS = [
 ]
 
 
+def _validate_reference_preset_name(name_norm: str) -> None:
+    if not name_norm:
+        raise UserInputError("Reference name cannot be empty")
+    if "\\" in name_norm or "/" in name_norm:
+        raise UserInputError("Reference name must be a single preset name, not a path")
+    name_path = Path(name_norm)
+    if name_path.is_absolute() or len(name_path.parts) != 1 or name_norm in {".", ".."}:
+        raise UserInputError("Reference name must stay inside the pIFCmap reference registry")
+
+
 def resolve_reference(reference: str | None) -> Path:
     if reference:
         candidate = Path(reference).expanduser()
@@ -162,10 +172,12 @@ def register_reference(name: str, source: str, *, copy: bool = False, force: boo
     check_reference_dir(source_path, strict_external_paths=False)
 
     name_norm = normalize_token(name)
-    if not name_norm:
-        raise UserInputError("Reference name cannot be empty")
-    target = root / name_norm
+    _validate_reference_preset_name(name_norm)
     root.mkdir(parents=True, exist_ok=True)
+    root = root.resolve()
+    target = root / name_norm
+    if not target.resolve(strict=False).is_relative_to(root):
+        raise UserInputError("Reference name must stay inside the pIFCmap reference registry")
 
     if target.exists() or target.is_symlink():
         if not force:
