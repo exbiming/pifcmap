@@ -1,13 +1,17 @@
 name: pifcmap
 channels:
   - conda-forge
+  - nodefaults
 dependencies:
   - python=3.11
   - pip
-  - numpy
-  - pandas
-  - scipy
-  - numba
+  - setuptools>=68
+  - wheel
+  - numpy=1.26.4
+  - pandas=2.2.*
+  - scipy=1.13.*
+  - numba=0.60.*
   - pip:
-      - localcider
-      - pytest
+      - localcider==0.1.21
+      - pytest==8.*
+      - -e .

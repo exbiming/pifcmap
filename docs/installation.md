@@ -2,17 +2,31 @@
 
 Current pre-release install paths.
 
-## Source install into an existing environment
+## Recommended fresh install
 
 ```bash
+git clone https://github.com/exbiming/pifcmap.git
+cd pifcmap
+mamba env create -f environment.yml
 conda activate pifcmap
-pip install -e .
+pifcmap --version
 ```
 
-## Fresh environment from `environment.yml`
+The environment file installs the package itself with `pip -e .`; no separate `pip install -e .` step is required.
+
+For an isolated test environment name:
 
 ```bash
-mamba env create -f environment.yml
+mamba env create -n pifcmap1 -f environment.yml
+conda activate pifcmap1
+pifcmap --version
+```
+
+## Source install into an existing environment
+
+Only use this path if you already manage Python dependencies yourself:
+
+```bash
 conda activate pifcmap
 pip install -e .
 ```

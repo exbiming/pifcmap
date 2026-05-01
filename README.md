@@ -31,7 +31,7 @@ git clone https://github.com/exbiming/pifcmap.git
 cd pifcmap
 mamba env create -f environment.yml
 conda activate pifcmap
-pip install -e .
+pifcmap --version
 ```
 
 ## Reference Setup
