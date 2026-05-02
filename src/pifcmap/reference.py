@@ -1,10 +1,24 @@
 from __future__ import annotations
 
 import csv
+import hashlib
+import os
 import shutil
+import subprocess
+import tarfile
+import tempfile
 from pathlib import Path
+from urllib.request import urlopen
 
-from .config import DEFAULT_REFERENCE_PRESET, DEFAULT_REFERENCE_ROOT
+from .config import (
+    DEFAULT_REFERENCE_ARCHIVE,
+    DEFAULT_REFERENCE_CHECKSUM,
+    DEFAULT_REFERENCE_PRESET,
+    DEFAULT_REFERENCE_RELEASE_TAG,
+    DEFAULT_REFERENCE_REPO,
+    DEFAULT_REFERENCE_ROOT,
+    REFERENCE_DOWNLOAD_BASE_URL_ENV,
+)
 from .io import load_species_alias_map, normalize_token
 
 
@@ -57,7 +71,11 @@ def _validate_reference_preset_name(name_norm: str) -> None:
         raise UserInputError("Reference name must stay inside the pIFCmap reference registry")
 
 
-def resolve_reference(reference: str | None) -> Path:
+def _is_default_reference_request(reference: str | None) -> bool:
+    return not reference or normalize_token(reference) == DEFAULT_REFERENCE_PRESET
+
+
+def resolve_reference(reference: str | None, *, auto_install_default: bool = False) -> Path:
     if reference:
         candidate = Path(reference).expanduser()
         if candidate.exists():
@@ -65,6 +83,8 @@ def resolve_reference(reference: str | None) -> Path:
         preset_candidate = DEFAULT_REFERENCE_ROOT / reference
         if preset_candidate.exists():
             return preset_candidate.resolve()
+        if auto_install_default and _is_default_reference_request(reference):
+            return install_reference(DEFAULT_REFERENCE_PRESET)
         raise ReferenceError(
             f"Reference not found: {reference}. Provide an existing path or install preset "
             f"{DEFAULT_REFERENCE_PRESET} under {DEFAULT_REFERENCE_ROOT}."
@@ -73,6 +93,8 @@ def resolve_reference(reference: str | None) -> Path:
     preset_dir = DEFAULT_REFERENCE_ROOT / DEFAULT_REFERENCE_PRESET
     if preset_dir.exists():
         return preset_dir.resolve()
+    if auto_install_default:
+        return install_reference(DEFAULT_REFERENCE_PRESET)
 
     raise ReferenceError(
         "No reference specified and default preset is not installed. "
@@ -192,6 +214,141 @@ def register_reference(name: str, source: str, *, copy: bool = False, force: boo
     else:
         target.symlink_to(source_path, target_is_directory=True)
     return target
+
+
+def _download_file(url: str, destination: Path) -> None:
+    try:
+        with urlopen(url) as response, destination.open("wb") as handle:  # noqa: S310
+            shutil.copyfileobj(response, handle)
+    except OSError as exc:
+        raise ExternalDependencyError(f"Could not download reference asset: {url}") from exc
+
+
+def download_reference_assets(download_dir: Path) -> tuple[Path, Path]:
+    download_dir.mkdir(parents=True, exist_ok=True)
+    archive_path = download_dir / DEFAULT_REFERENCE_ARCHIVE
+    checksum_path = download_dir / DEFAULT_REFERENCE_CHECKSUM
+    base_url = os.environ.get(REFERENCE_DOWNLOAD_BASE_URL_ENV, "").strip().rstrip("/")
+    if base_url:
+        _download_file(f"{base_url}/{DEFAULT_REFERENCE_ARCHIVE}", archive_path)
+        _download_file(f"{base_url}/{DEFAULT_REFERENCE_CHECKSUM}", checksum_path)
+        return archive_path, checksum_path
+
+    gh = shutil.which("gh")
+    if gh is None:
+        raise ExternalDependencyError(
+            "Default reference is not installed and automatic download needs GitHub CLI. "
+            f"Install 'gh' and authenticate, or run 'pifcmap ref install {DEFAULT_REFERENCE_PRESET}' "
+            f"after setting {REFERENCE_DOWNLOAD_BASE_URL_ENV} to a release asset URL."
+        )
+
+    for pattern in (DEFAULT_REFERENCE_ARCHIVE, DEFAULT_REFERENCE_CHECKSUM):
+        try:
+            subprocess.run(
+                [
+                    gh,
+                    "release",
+                    "download",
+                    DEFAULT_REFERENCE_RELEASE_TAG,
+                    "--repo",
+                    DEFAULT_REFERENCE_REPO,
+                    "--pattern",
+                    pattern,
+                    "--dir",
+                    str(download_dir),
+                    "--clobber",
+                ],
+                check=True,
+                stdin=subprocess.DEVNULL,
+            )
+        except subprocess.CalledProcessError as exc:
+            raise ExternalDependencyError(
+                "GitHub Release reference download failed. Confirm 'gh' is authenticated "
+                f"and has access to {DEFAULT_REFERENCE_REPO}."
+            ) from exc
+    return archive_path, checksum_path
+
+
+def _read_expected_sha256(checksum_path: Path) -> str:
+    for token in checksum_path.read_text().split():
+        token = token.strip().lower()
+        if len(token) == 64 and all(char in "0123456789abcdef" for char in token):
+            return token
+    raise ReferenceError(f"Could not parse SHA256 checksum file: {checksum_path}")
+
+
+def verify_sha256(path: Path, checksum_path: Path) -> None:
+    expected = _read_expected_sha256(checksum_path)
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    observed = digest.hexdigest()
+    if observed != expected:
+        raise ReferenceError(f"Reference checksum mismatch for {path.name}: expected {expected}, observed {observed}")
+
+
+def _safe_extract_tar(archive_path: Path, destination: Path) -> None:
+    destination.mkdir(parents=True, exist_ok=True)
+    destination_resolved = destination.resolve()
+    with tarfile.open(archive_path, "r:gz") as tar:
+        for member in tar.getmembers():
+            if member.issym() or member.islnk():
+                raise ReferenceError(f"Reference archive must not contain links: {member.name}")
+            target = (destination / member.name).resolve()
+            if not target.is_relative_to(destination_resolved):
+                raise ReferenceError(f"Unsafe path in reference archive: {member.name}")
+        tar.extractall(destination)  # noqa: S202
+
+
+def _find_extracted_reference(extract_dir: Path) -> Path:
+    candidates = [extract_dir]
+    candidates.extend(path for path in extract_dir.iterdir() if path.is_dir())
+    for candidate in candidates:
+        try:
+            check_reference_dir(candidate, strict_external_paths=False)
+            return candidate
+        except ReferenceError:
+            continue
+    raise ReferenceError(f"No valid reference directory found after extracting into {extract_dir}")
+
+
+def install_reference(name: str = DEFAULT_REFERENCE_PRESET, *, force: bool = False, root: Path | None = None) -> Path:
+    name_norm = normalize_token(name)
+    if name_norm != DEFAULT_REFERENCE_PRESET:
+        raise ReferenceError(f"Automatic install is only available for {DEFAULT_REFERENCE_PRESET}, not {name}.")
+    _validate_reference_preset_name(name_norm)
+
+    root = (root or DEFAULT_REFERENCE_ROOT).expanduser()
+    root.mkdir(parents=True, exist_ok=True)
+    root = root.resolve()
+    target = root / name_norm
+    if not target.resolve(strict=False).is_relative_to(root):
+        raise UserInputError("Reference name must stay inside the pIFCmap reference registry")
+
+    if target.exists() or target.is_symlink():
+        try:
+            check_reference_dir(target, strict_external_paths=True)
+            if not force:
+                return target.resolve()
+        except ReferenceError:
+            if not force:
+                raise ReferenceError(f"Reference preset exists but is invalid: {target}. Use --force to reinstall.")
+        if target.is_symlink() or target.is_file():
+            target.unlink()
+        else:
+            shutil.rmtree(target)
+
+    with tempfile.TemporaryDirectory(prefix="pifcmap_reference_") as tmp:
+        tmp_dir = Path(tmp)
+        archive_path, checksum_path = download_reference_assets(tmp_dir)
+        verify_sha256(archive_path, checksum_path)
+        extract_dir = tmp_dir / "extract"
+        _safe_extract_tar(archive_path, extract_dir)
+        extracted_reference = _find_extracted_reference(extract_dir)
+        shutil.move(str(extracted_reference), str(target))
+    check_reference_dir(target, strict_external_paths=True)
+    return target.resolve()
 
 
 def normalize_selected_species(raw: str) -> str:

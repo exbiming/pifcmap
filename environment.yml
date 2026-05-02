@@ -11,7 +11,9 @@ dependencies:
   - pandas=2.2.*
   - scipy=1.13.*
   - numba=0.60.*
+  - scikit-learn=1.4.*
+  - joblib=1.5.*
+  - matplotlib-base=3.10.*
+  - biopython=1.87.*
   - pip:
       - localcider==0.1.21
-      - pytest==8.*
-      - -e .

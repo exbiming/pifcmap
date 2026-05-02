@@ -1,0 +1,2 @@
+src/mobidb_lite/** -diff whitespace=-blank-at-eol,-blank-at-eof
+third_party/** -diff whitespace=-blank-at-eol,-blank-at-eof

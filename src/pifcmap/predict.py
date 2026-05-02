@@ -6,8 +6,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from .config import DEFAULT_OUTPUT_PREFIX, env_path
-from .reference import ExternalDependencyError, ReferenceError, UserInputError, normalize_selected_species, resolve_reference, validate_reference_dir
+from .config import DEFAULT_OUTPUT_PREFIX
+from .input_prep import prepare_input_fasta
+from .reference import ExternalDependencyError, UserInputError, normalize_selected_species, resolve_reference, validate_reference_dir
 from .report import build_user_facing_outputs
 from .version import __version__
 
@@ -30,40 +31,22 @@ def normalize_cluster_scope(scope: str) -> tuple[str, str]:
     raise UserInputError(f"Unsupported --cluster-scope: {scope}. Use global or selected.")
 
 
-def resolve_mobidb_bin(raw: str | None, mode: str) -> str | None:
-    if mode == "idr":
-        return None
-
-    candidates = []
-    if raw:
-        candidates.append(Path(raw).expanduser())
-    env_candidate = env_path("PIFCMAP_MOBIDB_BIN")
-    if env_candidate is not None:
-        candidates.append(env_candidate)
-
-    for candidate in candidates:
-        if candidate.exists():
-            return str(candidate.resolve())
-
-    raise ExternalDependencyError(
-        "Protein mode requires the validated MobiDB-lite runtime. "
-        "Provide --mobidb-bin or set PIFCMAP_MOBIDB_BIN."
-    )
-
-
 @dataclass(frozen=True)
 class BackendPlan:
     command: list[str]
     reference_dir: Path
+    output_dir: Path
     public_scope: str
     mode: str
+    input_source_kind: str
+    input_record_count: int
 
 
 def resolve_mode_args(args) -> str:
     mode_raw = getattr(args, "mode", None)
     input_type_raw = getattr(args, "input_type", None)
     if not mode_raw and not input_type_raw:
-        raise UserInputError("Input mode is required. Use -m/--mode idr|prot or --input-type idr|protein.")
+        return "prot"
     if mode_raw and input_type_raw:
         mode = normalize_mode(mode_raw)
         input_type = normalize_mode(input_type_raw)
@@ -76,7 +59,12 @@ def resolve_mode_args(args) -> str:
 def build_backend_plan(args) -> BackendPlan:
     mode = resolve_mode_args(args)
     public_scope, backend_scope = normalize_cluster_scope(args.cluster_scope)
-    reference_dir = resolve_reference(args.reference)
+    if not getattr(args, "input", ""):
+        raise UserInputError("Input FASTA is required. Use -i/--input.")
+
+    output_dir = Path(getattr(args, "outdir", "") or ".").expanduser().resolve()
+    prepared_input = prepare_input_fasta(str(args.input), output_dir)
+    reference_dir = resolve_reference(args.reference, auto_install_default=True)
     validate_reference_dir(reference_dir)
 
     selected_species = ""
@@ -84,8 +72,6 @@ def build_backend_plan(args) -> BackendPlan:
         if not args.selected_species:
             raise UserInputError("--selected-species is required when --cluster-scope selected")
         selected_species = normalize_selected_species(args.selected_species)
-
-    mobidb_bin = resolve_mobidb_bin(args.mobidb_bin, mode)
 
     if args.num_scrambles < 1:
         raise UserInputError("--num-scrambles must be >= 1")
@@ -98,7 +84,6 @@ def build_backend_plan(args) -> BackendPlan:
     if args.min_cluster_score is not None and not 0.0 <= args.min_cluster_score <= 1.0:
         raise UserInputError("--min-cluster-score must be between 0 and 1")
 
-    output_dir = Path(args.outdir).expanduser().resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
 
     backend_cmd = [
@@ -106,7 +91,7 @@ def build_backend_plan(args) -> BackendPlan:
         "-m",
         "pifcmap.backends.run_stage09_predictor_v3",
         "--input-fasta",
-        str(Path(args.input).expanduser().resolve()),
+        str(prepared_input.fasta_path),
         "--idr-input",
         "Y" if mode == "idr" else "N",
         "--reference-dir",
@@ -126,9 +111,15 @@ def build_backend_plan(args) -> BackendPlan:
     ]
     if selected_species:
         backend_cmd.extend(["--selected-species", selected_species])
-    if mobidb_bin:
-        backend_cmd.extend(["--mobidb-bin", mobidb_bin])
-    return BackendPlan(command=backend_cmd, reference_dir=reference_dir, public_scope=public_scope, mode=mode)
+    return BackendPlan(
+        command=backend_cmd,
+        reference_dir=reference_dir,
+        output_dir=output_dir,
+        public_scope=public_scope,
+        mode=mode,
+        input_source_kind=prepared_input.source_kind,
+        input_record_count=prepared_input.record_count,
+    )
 
 
 def run_predict(args) -> int:
@@ -141,11 +132,11 @@ def run_predict(args) -> int:
     except subprocess.CalledProcessError as exc:
         raise ExternalDependencyError(
             f"Backend predictor failed with exit code {exc.returncode}. "
-            f"Output directory: {Path(args.outdir).expanduser().resolve()}"
+            f"Output path: {plan.output_dir}"
         ) from exc
 
     build_user_facing_outputs(
-        Path(args.outdir).expanduser().resolve(),
+        plan.output_dir,
         prefix=args.prefix or DEFAULT_OUTPUT_PREFIX,
         cluster_scope=plan.public_scope,
         cluster_topk=args.cluster_topk,
@@ -159,6 +150,8 @@ def run_predict(args) -> int:
             "num_scrambles": int(args.num_scrambles),
             "cluster_scope_public": plan.public_scope,
             "selected_species": str(args.selected_species or ""),
+            "input_source_kind": plan.input_source_kind,
+            "input_record_count": int(plan.input_record_count),
         },
     )
     return 0

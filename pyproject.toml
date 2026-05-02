@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,13 @@ version = "0.1.0"
 description = "Map plant IDRs onto a frozen cross-species grammar atlas and pIFC classes."
 readme = "README.md"
 requires-python = ">=3.10"
-license = {file = "LICENSE"}
+license = "MIT AND GPL-2.0-only"
+license-files = [
+  "LICENSE",
+  "THIRD_PARTY_LICENSES.md",
+  "third_party/MobiDB-lite/LICENSE",
+  "src/mobidb_lite/LICENSE",
+]
 authors = [
   {name = "exbiming", email = "2178043959@qq.com"}
 ]
@@ -20,7 +26,6 @@ classifiers = [
   "Development Status :: 3 - Alpha",
   "Environment :: Console",
   "Intended Audience :: Science/Research",
-  "License :: OSI Approved :: MIT License",
   "Operating System :: POSIX :: Linux",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
@@ -32,6 +37,10 @@ dependencies = [
   "scipy>=1.10",
   "numba>=0.58",
   "localcider>=0.1.21",
+  "joblib>=1.5",
+  "scikit-learn>=1.4",
+  "matplotlib>=3.8",
+  "biopython>=1.80",
 ]
 
 [project.scripts]
@@ -52,3 +61,4 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 pifcmap = ["resources/*.tsv"]
+mobidb_lite = ["LICENSE", "bin/**/*", "data/*"]

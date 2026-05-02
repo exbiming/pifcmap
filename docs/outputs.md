@@ -1,6 +1,6 @@
 # Outputs
 
-`pifcmap predict` writes backend audit files and user-facing files. Most users should start with the user-facing files, which use the selected prefix. The default prefix is `pifcmap`.
+`pifcmap` writes backend audit files and user-facing files. Most users should start with the user-facing files, which use the selected prefix. The default prefix is `pifcmap`.
 
 ## Main User-Facing Files
 
@@ -33,15 +33,21 @@ Important behavior:
 - `--pifc-cutoff` controls formal pIFC calls. The default is `0.85`.
 - Candidates can exist even when there is no formal call.
 
-## Rejected Inputs
+## Input Validation
 
-For IDR-mode FASTA input, unsupported residues are written under:
+FASTA input is validated before prediction. If any record is malformed or contains unsupported residues, pIFCmap stops the run and reports the failing line/record. A normalized copy of valid input is written under:
 
 ```text
-<outdir>/input_idrs/input_idrs_rejected_bad_residue.tsv
+<output_path>/pifcmap_input/validated_input.fasta
 ```
 
-Unsupported residues currently include `*`, `X`, `U`, `Z`, `J`, `B`, and `O`. Clean records from the same FASTA continue to run.
+If `-i` is a raw single sequence instead of a file path, pIFCmap writes:
+
+```text
+<output_path>/pifcmap_input/query_from_sequence.fasta
+```
+
+For IDR mode, the backend also records any unexpectedly rejected IDR records under `<output_path>/input_idrs/input_idrs_rejected_bad_residue.tsv`.
 
 ## Audit Files
 

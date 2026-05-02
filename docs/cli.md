@@ -4,18 +4,15 @@
 
 ```bash
 pifcmap --help
-pifcmap predict -h
 pifcmap ref -h
 ```
 
-## IDR Prediction
+## Protein Prediction
 
 ```bash
-pifcmap predict \
-  -i my_idrs.fa \
-  -o my_idr_prediction_out \
-  -m idr \
-  -r plant17_v2026.04.23 \
+pifcmap \
+  -i proteins.fa \
+  -o output_path \
   -C global \
   -K 3 \
   -P 0.85 \
@@ -23,22 +20,21 @@ pifcmap predict \
   -t 8
 ```
 
-## Protein Prediction
+## IDR Prediction
 
 ```bash
-pifcmap predict \
-  -i proteins.fa \
-  -o protein_prediction_out \
-  -m prot \
-  -r plant17_v2026.04.23 \
-  --mobidb-bin /path/to/mobidb_lite/__main__.py
+pifcmap \
+  -i my_idrs.fa \
+  -o output_path \
+  -m idr
 ```
 
 ## Important Flags
 
-- `-m, --mode {idr,prot,protein}`: input sequence type.
+- `-m, --mode {idr,prot,protein}`: input sequence type, default `prot`.
 - `--input-type {idr,protein}`: compatibility alias for `--mode`.
-- `-r, --reference`: reference preset name or reference directory path.
+- `-o, --output-path`: output folder for result files; relative and absolute paths are supported.
+- `-r, --reference`: reference preset name or reference directory path, default `plant17_v2026.04.23`.
 - `-t, --threads`: worker processes.
 - `-n, --num-scrambles`: NARDINI-style scramble count; validated default `100000`.
 - `-C, --cluster-scope {global,selected,selected-species,selected_species}`: cluster/function output scope.
@@ -54,8 +50,10 @@ pifcmap predict \
 
 ```bash
 pifcmap ref list
+pifcmap ref install plant17_v2026.04.23
 pifcmap ref check plant17_v2026.04.23
 pifcmap ref register plant17_v2026.04.23 references/pifcmap-reference-plant17-v2026.04.23
 ```
 
 `pifcmap ref register` accepts only a preset name, not a path-like name. Use the second argument for the reference directory path.
+`pifcmap ref install` is the standard way to pre-install the default Plant17 reference; prediction also runs it automatically when needed.

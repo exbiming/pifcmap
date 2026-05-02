@@ -12,29 +12,32 @@ The private `v0.1.0` release uses:
 
 This reference contains the frozen 17-species Plant IDR grammar atlas used by the stage09-backed predictor.
 
-## Download
+## Install
 
 ```bash
-mkdir -p references
-gh release download v0.1.0 \
-  --repo exbiming/pifcmap \
-  --pattern 'pifcmap-reference-plant17-v2026.04.23.tar.gz*' \
-  --dir references
-cd references
-sha256sum -c pifcmap-reference-plant17-v2026.04.23.tar.gz.sha256
-tar -xzf pifcmap-reference-plant17-v2026.04.23.tar.gz
-cd ..
+pifcmap ref install plant17_v2026.04.23
 ```
 
-If `gh` is not available, download the `.tar.gz` and `.sha256` files from the private GitHub Release page and put them under `references/`.
-
-## Register
+The same installation is triggered automatically when you run prediction without an installed default reference:
 
 ```bash
-pifcmap ref register plant17_v2026.04.23 references/pifcmap-reference-plant17-v2026.04.23
+pifcmap -i proteins.fa -o output_path
 ```
 
-Registration creates a symlink under `~/.pifcmap/references` by default. Use `--copy` if you want to copy the bundle instead of linking it.
+For the private pre-release, `gh` must be installed, authenticated, and authorized for `exbiming/pifcmap`.
+
+By default, the reference is installed under:
+
+```text
+~/.pifcmap/references/plant17_v2026.04.23
+```
+
+To keep the reference inside a project folder, set a project-local registry root before installing or predicting:
+
+```bash
+export PIFCMAP_REFERENCE_ROOT=./pifcmap_references
+pifcmap ref install plant17_v2026.04.23
+```
 
 ## List
 
@@ -56,11 +59,17 @@ You can also check an unregistered reference directory directly:
 pifcmap ref check references/pifcmap-reference-plant17-v2026.04.23
 ```
 
-## Use Without Registration
+## Use A Custom Reference
 
 Every command that accepts `-r/--reference` can use either a preset name or a directory path:
 
 ```bash
-pifcmap predict -i my_idrs.fa -o out -m idr -r plant17_v2026.04.23
-pifcmap predict -i my_idrs.fa -o out -m idr -r references/pifcmap-reference-plant17-v2026.04.23
+pifcmap -i my_idrs.fa -o output_path -m idr -r plant17_v2026.04.23
+pifcmap -i my_idrs.fa -o output_path -m idr -r references/pifcmap-reference-plant17-v2026.04.23
+```
+
+Use manual registration only for custom or offline reference directories:
+
+```bash
+pifcmap ref register plant17_v2026.04.23 references/pifcmap-reference-plant17-v2026.04.23
 ```

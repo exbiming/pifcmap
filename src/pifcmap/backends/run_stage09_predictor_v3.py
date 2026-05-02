@@ -123,7 +123,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--project-root", default=str(DEFAULT_PROJECT_ROOT))
     parser.add_argument("--num-scrambles", type=int, default=100000)
     parser.add_argument("--threads", type=int, default=8)
-    parser.add_argument("--mobidb-bin", default="")
     parser.add_argument("--pifc-cutoff", type=float, default=0.85)
     parser.add_argument(
         "--pool-chunksize",
@@ -220,7 +219,6 @@ def run_mobidb_and_parse(
     output_dir: Path,
     project_root: Path,
     mobidb_threads: int,
-    mobidb_bin: str,
 ) -> tuple[pd.DataFrame, Path]:
     del project_root
     work_dir = output_dir / "derived_idrs"
@@ -234,14 +232,15 @@ def run_mobidb_and_parse(
     parsed_feature = work_dir / "derived_extra_feature_summary.tsv"
     parsed_qc = work_dir / "derived_idr_qc_summary.tsv"
 
-    mobidb_main = Path(mobidb_bin).expanduser() if mobidb_bin else Path("/mnt/usr/xcm/Documents/IDR/MobiDB-lite/src/mobidb_lite/__main__.py")
     parser_script = Path(__file__).resolve().with_name("parse_mobidblite_interpro_main.py")
     tmp_dir = work_dir / "tmp"
     tmp_dir.mkdir(parents=True, exist_ok=True)
     python_exe = sys.executable
 
     mobidb_cmd = [
-        str(mobidb_main),
+        python_exe,
+        "-m",
+        "mobidb_lite",
         str(normalized_input_fasta),
         str(interpro_out),
         "--format",
@@ -252,8 +251,6 @@ def run_mobidb_and_parse(
         "--tempdir",
         str(tmp_dir),
     ]
-    if mobidb_main.suffix == ".py":
-        mobidb_cmd = [python_exe, str(mobidb_main)] + mobidb_cmd[1:]
 
     with stdout_log.open("w") as stdout_handle, stderr_log.open("w") as stderr_handle:
         subprocess.run(
@@ -1689,7 +1686,6 @@ def main() -> None:
             output_dir=output_dir,
             project_root=project_root,
             mobidb_threads=args.threads,
-            mobidb_bin=args.mobidb_bin,
         )
         source_mode = "full_protein_fasta"
 
