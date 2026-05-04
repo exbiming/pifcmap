@@ -1,18 +1,18 @@
-canonical_code	scientific_name	uniprot_code	extra_aliases
-arath	Arabidopsis thaliana	ARATH	Arabidopsis_thaliana
-atrich	Amborella trichopoda	AMBTC	Amborella_trichopoda
-bdist	Brachypodium distachyon	BRADI	Brachypodium_distachyon
-bnapus	Brassica napus	BRANA	Brassica_napus
-gmax	Glycine max	SOYBN	Glycine_max
-hvulg	Hordeum vulgare	HORVU	Hordeum_vulgare
-mpoly	Marchantia polymorpha	MARPO	Marchantia_polymorpha
-mtrunc	Medicago truncatula	MEDTR	Medicago_truncatula
-osat_jap	Oryza sativa japonica group	ORYSJ	Oryza_sativa_japonica_group;Oryza_sativa_japonica;Oryza_sativa_subsp._japonica
-osat_zs97	Oryza sativa ZS97	ORYSI	Oryza_sativa_ZS97;Oryza_sativa_indica_group
-ppatens	Physcomitrium patens	PHYPA	Physcomitrium_patens
-sbicol	Sorghum bicolor	SORBI	Sorghum_bicolor
-slyc	Solanum lycopersicum	SOLLC	Solanum_lycopersicum
-smoell	Selaginella moellendorffii	SELML	Selaginella_moellendorffii
-stub	Solanum tuberosum	SOLTU	Solanum_tuberosum
-taes	Triticum aestivum	WHEAT	Triticum_aestivum
-zmays	Zea mays	MAIZE	Zea_mays
+canonical_code	scientific_name	uniprot_code
+arath	Arabidopsis thaliana	ARATH
+atrich	Amborella trichopoda	AMBTC
+bdist	Brachypodium distachyon	BRADI
+bnapus	Brassica napus	BRANA
+gmax	Glycine max	SOYBN
+hvulg	Hordeum vulgare	HORVU
+mpoly	Marchantia polymorpha	MARPO
+mtrunc	Medicago truncatula	MEDTR
+osat_jap	Oryza sativa japonica group / subsp. japonica	ORYSJ
+osat_zs97	Oryza sativa indica（ZS97）	ORYSI
+ppatens	Physcomitrium patens	PHYPA
+sbicol	Sorghum bicolor	SORBI
+slyc	Solanum lycopersicum	SOLLC
+smoell	Selaginella moellendorffii	SELML
+stub	Solanum tuberosum	SOLTU
+taes	Triticum aestivum	WHEAT
+zmays	Zea mays	MAIZE

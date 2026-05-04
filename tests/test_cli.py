@@ -14,8 +14,9 @@ from pifcmap.backends.run_stage09_predictor_v3 import (
     resolve_reference_manifest_path,
 )
 from pifcmap.input_prep import prepare_input_fasta, read_and_validate_fasta
-from pifcmap.predict import build_backend_plan, resolve_mode_args
-from pifcmap.reference import UserInputError, check_reference_dir, install_reference, register_reference, resolve_reference
+from pifcmap.io import load_species_alias_rows, load_species_uniprot_codes
+from pifcmap.predict import build_backend_plan, resolve_cluster_scope_args, resolve_mode_args
+from pifcmap.reference import UserInputError, check_reference_dir, install_reference, normalize_selected_species, register_reference, resolve_reference
 from pifcmap.report import build_user_facing_outputs
 
 
@@ -46,16 +47,42 @@ def test_output_path_long_option_accepts_path():
     assert args.outdir == "results"
 
 
-def test_input_type_alias_accepts_idr_mode():
+def test_input_type_alias_is_removed(capsys):
     parser = build_parser()
-    args = parser.parse_args(["-i", "in.fa", "-o", "output_path", "--input-type", "idr"])
-    assert resolve_mode_args(args) == "idr"
+    with pytest.raises(SystemExit):
+        parser.parse_args(["-i", "in.fa", "-o", "output_path", "--input-type", "idr"])
+    captured = capsys.readouterr()
+    assert "Run: pifcmap -h" in captured.err
+
+
+def test_public_short_options_are_lowercase():
+    parser = build_parser()
+    args = parser.parse_args(
+        [
+            "-i",
+            "in.fa",
+            "-o",
+            "output_path",
+            "-m",
+            "idr",
+            "-s",
+            "arath,osat_jap",
+            "-p",
+            "0.85",
+            "-c",
+            "0.6",
+        ]
+    )
+    assert args.selected_species == "arath,osat_jap"
+    assert args.pifc_cutoff == 0.85
+    assert args.min_cluster_score == 0.6
 
 
 def test_predict_subcommand_is_rejected(capsys):
     assert main(["predict", "-i", "in.fa", "-o", "output_path", "-m", "idr"]) == 2
     captured = capsys.readouterr()
     assert "subcommand has been removed" in captured.err
+    assert "Run: pifcmap -h" in captured.err
 
 
 def test_no_args_prints_help(capsys):
@@ -64,10 +91,73 @@ def test_no_args_prints_help(capsys):
     assert "pifcmap -i proteins.fa" in captured.out
 
 
-def test_mode_conflict_fails():
-    args = SimpleNamespace(mode="idr", input_type="protein")
-    with pytest.raises(Exception, match="disagree"):
-        resolve_mode_args(args)
+def test_removed_short_options_fail_with_help_hint(capsys):
+    parser = build_parser()
+    for flag in ["-V", "-C", "-K", "-P", "-A", "-M"]:
+        with pytest.raises(SystemExit):
+            parser.parse_args(["-i", "in.fa", flag, "x"])
+        captured = capsys.readouterr()
+        assert "Run: pifcmap -h" in captured.err
+
+
+def test_version_long_option_works(capsys):
+    assert main(["--version"]) == 0
+    captured = capsys.readouterr()
+    assert "pIFCmap" in captured.out
+
+
+def test_help_shows_plant17_uniprot_codes(capsys):
+    parser = build_parser()
+    with pytest.raises(SystemExit) as exc:
+        parser.parse_args(["-h"])
+    assert exc.value.code == 0
+    captured = capsys.readouterr()
+    assert "UniProt codes:" in captured.out
+    assert "ARATH" in captured.out
+    assert "ORYSI" in captured.out
+    assert "osat_ir64" not in captured.out
+
+
+def test_user_input_errors_include_help_hint(capsys):
+    assert main(["-p", "2"]) == 2
+    captured = capsys.readouterr()
+    assert "Input FASTA is required" in captured.err
+    assert "Run: pifcmap -h" in captured.err
+
+
+def test_cluster_scope_is_derived_from_selected_species():
+    assert resolve_cluster_scope_args("") == ("global", "global", "")
+    assert resolve_cluster_scope_args("arath,osat_jap") == ("selected", "selected_species", "arath,osat_jap")
+    with pytest.raises(UserInputError, match="at least one Plant17 species"):
+        resolve_cluster_scope_args(",")
+
+
+def test_selected_species_accepts_three_plant17_input_forms():
+    assert normalize_selected_species("arath") == "arath"
+    assert normalize_selected_species("Arabidopsis thaliana") == "arath"
+    assert normalize_selected_species("ARATH") == "arath"
+    assert normalize_selected_species("ORYSI") == "osat_zs97"
+    assert normalize_selected_species("Oryza sativa indica（ZS97）") == "osat_zs97"
+    assert normalize_selected_species("Oryza sativa indica (ZS97)") == "osat_zs97"
+    assert normalize_selected_species("Oryza sativa japonica group/subsp. japonica") == "osat_jap"
+
+
+def test_empty_selected_species_list_is_rejected():
+    with pytest.raises(UserInputError, match="at least one Plant17 species"):
+        normalize_selected_species(" , ")
+
+
+def test_species_alias_resource_is_plant17_only():
+    rows = load_species_alias_rows()
+    labels = {row["canonical_code"] for row in rows}
+    assert len(rows) == 17
+    assert {"oind_asm465", "osat_ir64", "osat_mh63"}.isdisjoint(labels)
+    assert load_species_uniprot_codes().count("ORYSI") == 1
+
+
+def test_non_plant17_selected_species_is_rejected():
+    with pytest.raises(UserInputError, match="osat_ir64"):
+        normalize_selected_species("osat_ir64")
 
 
 def test_build_backend_plan_uses_default_output_and_validated_input(monkeypatch, tmp_path):
@@ -78,8 +168,6 @@ def test_build_backend_plan_uses_default_output_and_validated_input(monkeypatch,
     monkeypatch.setattr("pifcmap.predict.validate_reference_dir", lambda path: None)
     args = SimpleNamespace(
         mode=None,
-        input_type=None,
-        cluster_scope="global",
         input=str(input_fasta),
         outdir="",
         reference="plant17_v2026.04.23",
@@ -87,9 +175,9 @@ def test_build_backend_plan_uses_default_output_and_validated_input(monkeypatch,
         num_scrambles=100000,
         threads=8,
         pifc_cutoff=0.85,
-        cluster_topk=3,
         min_cluster_score=None,
-        audit_level="compact",
+        verbose=False,
+        prefix="pifcmap",
     )
 
     plan = build_backend_plan(args)
@@ -98,6 +186,10 @@ def test_build_backend_plan_uses_default_output_and_validated_input(monkeypatch,
     assert plan.output_dir == tmp_path
     assert plan.input_source_kind == "fasta_file"
     assert str(tmp_path / "pifcmap_input" / "validated_input.fasta") in plan.command
+    assert "--audit-level" in plan.command
+    assert "compact" in plan.command
+    assert "--cluster-scope" in plan.command
+    assert "global" in plan.command
 
 
 def test_ref_without_subcommand_exits_cleanly(capsys):

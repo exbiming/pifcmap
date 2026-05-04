@@ -64,9 +64,7 @@ Run the bundled protein-mode example first. The output path is optional; if `-o/
 pifcmap \
   -i tests/data/mini_protein.fa \
   -o output_path \
-  -C global \
-  -K 3 \
-  -P 0.85 \
+  -p 0.85 \
   -n 100000 \
   -t 8
 ```
@@ -97,19 +95,22 @@ User-facing files use the selected prefix, default `pifcmap`:
 - `pifcmap_pifc_calls.tsv`: formal pIFC calls after the cutoff.
 - `pifcmap_run_metadata.json`: command and reference metadata.
 
-The pIFC prediction always uses the full frozen 17-species reference panel. `--cluster-scope` only changes the cluster/function output.
+The pIFC prediction always uses the full frozen 17-species reference panel. Cluster/function output is global by default; provide `-s/--selected-species` to restrict cluster/function output to selected reference species. `-s` accepts the Plant17 pIFCmap label, scientific name, or UniProt official abbreviation; see `docs/species.md` for the full table. In the default reference, `ORYSI` uniquely means `osat_zs97`.
 
 ## Common Options
 
-- `-P, --pifc-cutoff`: formal pIFC call threshold, default `0.85`.
+- `-i, --input`: input FASTA path or one raw single protein/IDR sequence.
+- `-p, --pifc-cutoff`: formal pIFC call threshold, default `0.85`.
 - `-o, --output-path`: result folder; created automatically if it does not exist.
 - `-m, --mode`: input type, default `prot`; use `-m idr` for pre-called IDR FASTA.
-- `-C, --cluster-scope`: `global` for all reference species or `selected` for chosen near-relative species.
-- `-S, --selected-species`: comma-separated reference species, required with `-C selected`.
-- `-K, --cluster-topk`: number of user-facing cluster hits, current range `1-3`.
+- `-s, --selected-species`: comma-separated Plant17 reference species for cluster/function output; accepts pIFCmap labels, scientific names, or UniProt official abbreviations.
 - `-t, --threads`: worker processes.
 - `-n, --num-scrambles`: NARDINI-style scramble count; the validated default is `100000`.
-- `-M, --min-cluster-score`: display filter for cluster output only; it does not change pIFC prediction.
+- `-c, --min-cluster-score`: display filter for cluster output only; it does not change pIFC prediction.
+- `--prefix`: output prefix for user-facing files, default `pifcmap`.
+- `-v, --verbose`: print the backend command for debugging.
+- `--version`: print the pIFCmap version.
+- `-h, --help`: show help.
 
 ## Troubleshooting
 
@@ -117,7 +118,8 @@ The pIFC prediction always uses the full frozen 17-species reference panel. `--c
 - Custom reference not found: run `pifcmap ref list`, `pifcmap ref check plant17_v2026.04.23`, or pass a valid reference directory path with `-r`.
 - Input FASTA fails before prediction: fix the reported line/record; pIFCmap stops the full run if any FASTA record is malformed.
 - Some IDRs are missing from IDR-mode output: check `input_idrs/input_idrs_rejected_bad_residue.tsv` for unsupported residues.
-- `--cluster-scope selected` fails: add `--selected-species`, for example `--selected-species arath,osat_jap`.
+- Selected-species output fails: check `-s/--selected-species`, for example `-s ARATH,ORYSJ`; see `docs/species.md` for valid Plant17 names.
+- Command-line parsing fails: run `pifcmap -h`.
 - Reusing an output directory is allowed, but inspect `pifcmap_run_metadata.json` to confirm the command and reference used for the current run.
 
 ## More Documentation
@@ -125,6 +127,7 @@ The pIFC prediction always uses the full frozen 17-species reference panel. `--c
 - `docs/quickstart.md`: shortest end-to-end example.
 - `docs/installation.md`: install and reference setup details.
 - `docs/cli.md`: command-line option summary.
+- `docs/species.md`: valid Plant17 species labels, scientific names, and UniProt official abbreviations for `-s`.
 - `docs/outputs.md`: output file meanings.
 - `docs/reference.md`: reference bundle management.
 

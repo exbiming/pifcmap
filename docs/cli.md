@@ -13,9 +13,7 @@ pifcmap ref -h
 pifcmap \
   -i proteins.fa \
   -o output_path \
-  -C global \
-  -K 3 \
-  -P 0.85 \
+  -p 0.85 \
   -n 100000 \
   -t 8
 ```
@@ -31,20 +29,25 @@ pifcmap \
 
 ## Important Flags
 
+- `-i, --input`: input FASTA path or one raw single protein/IDR sequence.
 - `-m, --mode {idr,prot,protein}`: input sequence type, default `prot`.
-- `--input-type {idr,protein}`: compatibility alias for `--mode`.
 - `-o, --output-path`: output folder for result files; relative and absolute paths are supported.
 - `-r, --reference`: reference preset name or reference directory path, default `plant17_v2026.04.23`.
 - `-t, --threads`: worker processes.
 - `-n, --num-scrambles`: NARDINI-style scramble count; validated default `100000`.
-- `-C, --cluster-scope {global,selected,selected-species,selected_species}`: cluster/function output scope.
-- `-S, --selected-species`: comma-separated selected reference species; required with selected cluster scope.
-- `-K, --cluster-topk`: number of displayed cluster hits, current range `1-3`.
-- `-P, --pifc-cutoff`: formal pIFC call threshold, default `0.85`.
-- `-M, --min-cluster-score`: display filter for cluster hits only.
+- `-s, --selected-species`: comma-separated selected Plant17 reference species for cluster/function output; accepts pIFCmap labels, scientific names, or UniProt official abbreviations. See `docs/species.md` for the complete table.
+- `-p, --pifc-cutoff`: formal pIFC call threshold, default `0.85`.
+- `-c, --min-cluster-score`: display filter for cluster hits only.
 - `--prefix`: output prefix for user-facing files, default `pifcmap`.
+- `-v, --verbose`: print the backend command.
+- `--version`: print the pIFCmap version.
+- `-h, --help`: show help.
 
-`--mode` and `--input-type` must agree if both are supplied.
+Cluster/function output is global by default. When `-s/--selected-species` is supplied, pIFCmap reports cluster/function hits within the selected reference species. pIFC prediction always uses the full frozen reference panel.
+
+pIFCmap always displays the top 3 cluster/function hits in the public output.
+
+For the default `plant17_v2026.04.23` reference, `ORYSI` uniquely means `osat_zs97`; other indica rice assemblies are not valid selected-species targets in this release.
 
 ## Reference Management
 

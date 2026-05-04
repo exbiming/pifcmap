@@ -5,9 +5,9 @@
 ## Main User-Facing Files
 
 - `<prefix>_summary.tsv`: one row per query IDR; best cluster hit, pIFC call, top pIFC candidate, and concise function summaries.
-- `<prefix>_cluster_predictions.tsv`: displayed reference cluster/function hits after `--cluster-topk` and optional `--min-cluster-score` filtering.
+- `<prefix>_cluster_predictions.tsv`: displayed top 3 reference cluster/function hits after optional `-c/--min-cluster-score` filtering.
 - `<prefix>_pifc_candidates.tsv`: pIFC candidate scores for each query.
-- `<prefix>_pifc_calls.tsv`: formal pIFC calls after the `--pifc-cutoff` threshold.
+- `<prefix>_pifc_calls.tsv`: formal pIFC calls after the `-p/--pifc-cutoff` threshold.
 - `<prefix>_run_metadata.json`: pIFCmap version, reference path, mode, threshold, thread count, and run options.
 
 ## Cluster Output
@@ -16,11 +16,11 @@ Cluster/function output answers: which frozen reference clusters are closest to 
 
 Important behavior:
 
-- `--cluster-topk` controls how many cluster hits are displayed, current range `1-3`.
-- `--min-cluster-score` filters displayed cluster hits only.
+- Public output always displays the top 3 cluster/function hits.
+- `-c/--min-cluster-score` filters displayed cluster hits only.
 - `<prefix>_summary.tsv` is rebuilt after these filters so summary cluster fields match `<prefix>_cluster_predictions.tsv`.
-- `--cluster-scope global` uses all reference species.
-- `--cluster-scope selected` requires `--selected-species` and reports hits within the chosen reference species.
+- By default, cluster/function output uses all reference species.
+- `-s/--selected-species` reports cluster/function hits within the chosen reference species.
 
 ## pIFC Output
 
@@ -29,8 +29,8 @@ pIFC prediction answers: does the query look like one of the frozen plant IDR Fu
 Important behavior:
 
 - pIFC prediction always uses the full frozen 17-species reference panel.
-- `--cluster-scope` does not change pIFC prediction.
-- `--pifc-cutoff` controls formal pIFC calls. The default is `0.85`.
+- `-s/--selected-species` does not change pIFC prediction.
+- `-p/--pifc-cutoff` controls formal pIFC calls. The default is `0.85`.
 - Candidates can exist even when there is no formal call.
 
 ## Input Validation

@@ -22,9 +22,7 @@ The first run automatically installs the default `plant17_v2026.04.23` reference
 pifcmap \
   -i tests/data/mini_protein.fa \
   -o output_path \
-  -C global \
-  -K 3 \
-  -P 0.85 \
+  -p 0.85 \
   -n 100000 \
   -t 8
 ```
@@ -43,9 +41,7 @@ The main result files are:
 pifcmap \
   -i proteins.fa \
   -o output_path \
-  -C global \
-  -K 3 \
-  -P 0.85 \
+  -p 0.85 \
   -n 100000 \
   -t 8
 ```
@@ -63,8 +59,9 @@ pifcmap \
 
 Notes:
 
-- `--mode` and `--input-type` are compatibility aliases; if both are supplied they must agree.
 - Protein mode is the default and uses the bundled patched MobiDB-lite runtime.
-- `--cluster-topk` is limited to `1-3` in this release.
-- `--min-cluster-score` filters displayed cluster hits only; it does not change pIFC prediction.
+- Public cluster/function output always reports top 3 hits.
+- `-s/--selected-species` restricts cluster/function output to selected Plant17 species; omit it for global output and see `docs/species.md` for valid labels, scientific names, and UniProt codes.
+- `-c/--min-cluster-score` filters displayed cluster hits only; it does not change pIFC prediction.
 - Use `pifcmap ref install plant17_v2026.04.23` only if you want to install the default reference before the first prediction.
+- If a command fails to parse, run `pifcmap -h`.

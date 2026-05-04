@@ -12,6 +12,9 @@ from .reference import ExternalDependencyError, UserInputError, normalize_select
 from .report import build_user_facing_outputs
 from .version import __version__
 
+PUBLIC_CLUSTER_TOPK = 3
+PUBLIC_AUDIT_LEVEL = "compact"
+
 
 def normalize_mode(mode: str) -> str:
     token = mode.strip().lower()
@@ -22,13 +25,10 @@ def normalize_mode(mode: str) -> str:
     raise UserInputError(f"Unsupported mode: {mode}. Use idr or prot.")
 
 
-def normalize_cluster_scope(scope: str) -> tuple[str, str]:
-    token = scope.strip().lower()
-    if token == "global":
-        return "global", "global"
-    if token in {"selected", "selected-species", "selected_species"}:
-        return "selected", "selected_species"
-    raise UserInputError(f"Unsupported --cluster-scope: {scope}. Use global or selected.")
+def resolve_cluster_scope_args(selected_species_raw: str) -> tuple[str, str, str]:
+    if not str(selected_species_raw or "").strip():
+        return "global", "global", ""
+    return "selected", "selected_species", normalize_selected_species(selected_species_raw)
 
 
 @dataclass(frozen=True)
@@ -40,25 +40,19 @@ class BackendPlan:
     mode: str
     input_source_kind: str
     input_record_count: int
+    selected_species: str
 
 
 def resolve_mode_args(args) -> str:
     mode_raw = getattr(args, "mode", None)
-    input_type_raw = getattr(args, "input_type", None)
-    if not mode_raw and not input_type_raw:
+    if not mode_raw:
         return "prot"
-    if mode_raw and input_type_raw:
-        mode = normalize_mode(mode_raw)
-        input_type = normalize_mode(input_type_raw)
-        if mode != input_type:
-            raise UserInputError("--mode and --input-type disagree. Use only one input-mode option or make them consistent.")
-        return mode
-    return normalize_mode(mode_raw or input_type_raw)
+    return normalize_mode(mode_raw)
 
 
 def build_backend_plan(args) -> BackendPlan:
     mode = resolve_mode_args(args)
-    public_scope, backend_scope = normalize_cluster_scope(args.cluster_scope)
+    public_scope, backend_scope, selected_species = resolve_cluster_scope_args(getattr(args, "selected_species", ""))
     if not getattr(args, "input", ""):
         raise UserInputError("Input FASTA is required. Use -i/--input.")
 
@@ -67,20 +61,12 @@ def build_backend_plan(args) -> BackendPlan:
     reference_dir = resolve_reference(args.reference, auto_install_default=True)
     validate_reference_dir(reference_dir)
 
-    selected_species = ""
-    if public_scope == "selected":
-        if not args.selected_species:
-            raise UserInputError("--selected-species is required when --cluster-scope selected")
-        selected_species = normalize_selected_species(args.selected_species)
-
     if args.num_scrambles < 1:
         raise UserInputError("--num-scrambles must be >= 1")
     if args.threads < 1:
         raise UserInputError("--threads must be >= 1")
     if not 0.0 <= args.pifc_cutoff <= 1.0:
         raise UserInputError("--pifc-cutoff must be between 0 and 1")
-    if args.cluster_topk < 1 or args.cluster_topk > 3:
-        raise UserInputError("--cluster-topk must be between 1 and 3 in the first release")
     if args.min_cluster_score is not None and not 0.0 <= args.min_cluster_score <= 1.0:
         raise UserInputError("--min-cluster-score must be between 0 and 1")
 
@@ -103,7 +89,7 @@ def build_backend_plan(args) -> BackendPlan:
         "--threads",
         str(args.threads),
         "--audit-level",
-        args.audit_level,
+        PUBLIC_AUDIT_LEVEL,
         "--cluster-scope",
         backend_scope,
         "--pifc-cutoff",
@@ -119,6 +105,7 @@ def build_backend_plan(args) -> BackendPlan:
         mode=mode,
         input_source_kind=prepared_input.source_kind,
         input_record_count=prepared_input.record_count,
+        selected_species=selected_species,
     )
 
 
@@ -139,7 +126,7 @@ def run_predict(args) -> int:
         plan.output_dir,
         prefix=args.prefix or DEFAULT_OUTPUT_PREFIX,
         cluster_scope=plan.public_scope,
-        cluster_topk=args.cluster_topk,
+        cluster_topk=PUBLIC_CLUSTER_TOPK,
         min_cluster_score=args.min_cluster_score,
         wrapper_metadata={
             "pifcmap_version": __version__,
@@ -149,7 +136,7 @@ def run_predict(args) -> int:
             "threads": int(args.threads),
             "num_scrambles": int(args.num_scrambles),
             "cluster_scope_public": plan.public_scope,
-            "selected_species": str(args.selected_species or ""),
+            "selected_species": plan.selected_species,
             "input_source_kind": plan.input_source_kind,
             "input_record_count": int(plan.input_record_count),
         },

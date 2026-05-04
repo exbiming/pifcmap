@@ -5,12 +5,28 @@ import sys
 import textwrap
 
 from .config import DEFAULT_REFERENCE_PRESET
+from .io import load_species_uniprot_codes
 from .predict import run_predict
-from .reference import PIFCMapError, check_reference_dir, install_reference, list_references, register_reference, resolve_reference
+from .reference import (
+    PIFCMapError,
+    UserInputError,
+    check_reference_dir,
+    install_reference,
+    list_references,
+    register_reference,
+    resolve_reference,
+)
 from .version import APP_NAME, __version__
 
 
+class PIFCMapArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        self.print_usage(sys.stderr)
+        self.exit(2, f"{self.prog}: error: {message}\nRun: pifcmap -h\n")
+
+
 def add_predict_arguments(parser: argparse.ArgumentParser) -> None:
+    uniprot_codes = ", ".join(load_species_uniprot_codes())
     parser.add_argument("-i", "--input", help="Input FASTA file path, or one raw single protein/IDR sequence.")
     parser.add_argument(
         "-o",
@@ -27,12 +43,6 @@ def add_predict_arguments(parser: argparse.ArgumentParser) -> None:
         help="Input mode: idr = sequences are already IDRs; prot/protein = full-length proteins. Default: prot.",
     )
     parser.add_argument(
-        "--input-type",
-        dest="input_type",
-        choices=["idr", "protein"],
-        help="Compatibility alias for --mode.",
-    )
-    parser.add_argument(
         "-r",
         "--reference",
         default=DEFAULT_REFERENCE_PRESET,
@@ -41,23 +51,23 @@ def add_predict_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("-t", "--threads", type=int, default=8, help="Worker processes. Default: 8.")
     parser.add_argument("-n", "--num-scrambles", type=int, default=100000, help="NARDINI-style patterning scramble count. Default: 100000.")
     parser.add_argument(
-        "-C",
-        "--cluster-scope",
-        default="global",
-        choices=["global", "selected", "selected-species", "selected_species"],
-        help="Cluster/function output scope. pIFC prediction always uses the full reference panel.",
+        "-s",
+        "--selected-species",
+        default="",
+        help=(
+            "Comma-separated Plant17 reference species for cluster/function output. "
+            "Accepts pIFCmap labels, scientific names, or UniProt codes. "
+            f"UniProt codes: {uniprot_codes}. Omit for global output."
+        ),
     )
-    parser.add_argument("-S", "--selected-species", default="", help="Comma-separated selected species; required with --cluster-scope selected.")
-    parser.add_argument("-K", "--cluster-topk", type=int, default=3, help="Displayed cluster hits per query, current range 1-3. Default: 3.")
-    parser.add_argument("-P", "--pifc-cutoff", type=float, default=0.85, help="Formal pIFC call threshold. Default: 0.85.")
-    parser.add_argument("-A", "--audit-level", choices=["compact", "full"], default="compact", help="Audit output detail.")
+    parser.add_argument("-p", "--pifc-cutoff", type=float, default=0.85, help="Formal pIFC call threshold. Default: 0.85.")
+    parser.add_argument("-c", "--min-cluster-score", type=float, default=None, help="Display filter for cluster hits only; does not change pIFC prediction.")
     parser.add_argument("-v", "--verbose", action="store_true", help="Verbose wrapper logging.")
-    parser.add_argument("-M", "--min-cluster-score", type=float, default=None, help="Display filter for cluster hits only; does not change pIFC prediction.")
     parser.add_argument("--prefix", default="pifcmap", help="User-facing output prefix. Default: pifcmap.")
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = PIFCMapArgumentParser(
         prog="pifcmap",
         description="Map plant IDRs onto cross-species grammar clusters and pIFC classes.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -68,12 +78,12 @@ def build_parser() -> argparse.ArgumentParser:
 
             The default Plant17 reference is installed automatically on first use.
             Full-length protein FASTA is the default input mode; use '-m idr' for pre-called IDRs.
+            Omit '-s/--selected-species' for global cluster/function output.
             Use 'pifcmap ref ...' only for reference management.
             """
         ),
     )
     parser.add_argument("--version", action="store_true", help="Print pIFCmap version and exit.")
-    parser.add_argument("-V", action="store_true", dest="version_short", help="Short version flag.")
     add_predict_arguments(parser)
 
     subparsers = parser.add_subparsers(dest="command")
@@ -107,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
     if raw_argv and raw_argv[0] == "predict":
         print(
             "[pIFCmap] The 'predict' subcommand has been removed. "
-            "Use: pifcmap -i input.fa",
+            "Use: pifcmap -i input.fa\nRun: pifcmap -h",
             file=sys.stderr,
         )
         return 2
@@ -118,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     args = parser.parse_args(raw_argv)
 
-    if getattr(args, "version", False) or getattr(args, "version_short", False):
+    if getattr(args, "version", False):
         print(f"{APP_NAME} {__version__}")
         return 0
 
@@ -151,7 +161,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"registered\t{args.name}\t{target}")
                 return 0
         except PIFCMapError as exc:
-            print(f"[pIFCmap] {exc}", file=sys.stderr)
+            hint = "\nRun: pifcmap -h" if isinstance(exc, UserInputError) else ""
+            print(f"[pIFCmap] {exc}{hint}", file=sys.stderr)
             return exc.exit_code
         parser.print_help()
         return 0
@@ -159,7 +170,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return run_predict(args)
     except PIFCMapError as exc:
-        print(f"[pIFCmap] {exc}", file=sys.stderr)
+        hint = "\nRun: pifcmap -h" if isinstance(exc, UserInputError) else ""
+        print(f"[pIFCmap] {exc}{hint}", file=sys.stderr)
         return exc.exit_code
     except Exception as exc:  # noqa: BLE001
         print(f"[pIFCmap] Unexpected error: {exc}", file=sys.stderr)

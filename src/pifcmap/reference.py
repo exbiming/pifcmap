@@ -354,6 +354,8 @@ def install_reference(name: str = DEFAULT_REFERENCE_PRESET, *, force: bool = Fal
 def normalize_selected_species(raw: str) -> str:
     alias_map = load_species_alias_map()
     tokens = [token.strip() for token in raw.split(",") if token.strip()]
+    if not tokens:
+        raise UserInputError("--selected-species must include at least one Plant17 species")
     canonical: list[str] = []
     unknown: list[str] = []
     for token in tokens:
