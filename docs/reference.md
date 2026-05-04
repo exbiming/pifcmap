@@ -4,7 +4,7 @@ pIFCmap keeps software code and reference bundles separate so that both versions
 
 ## Current Reference
 
-The private `v0.1.0` release uses:
+The current private pre-release on GitHub `main` uses:
 
 - preset name: `plant17_v2026.04.23`
 - asset: `pifcmap-reference-plant17-v2026.04.23.tar.gz`

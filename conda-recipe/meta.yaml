@@ -31,7 +31,8 @@ requirements:
 test:
   commands:
     - pifcmap --version
-    - pifcmap predict -h
+    - pifcmap -h
+    - pifcmap ref -h
 
 about:
   home: https://github.com/exbiming/pifcmap

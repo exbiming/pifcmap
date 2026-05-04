@@ -45,7 +45,7 @@ The current private repository uses SSH access.
 ```bash
 git clone git@github.com:exbiming/pifcmap.git
 cd pifcmap
-git checkout v0.1.0
+git checkout main
 mamba env create -n pifcmap -f environment.yml
 bash scripts/install_pifcmap_editable.sh pifcmap
 conda activate pifcmap
