@@ -1,11 +1,12 @@
 # Changelog
 
-## Current main - 2026-05-04
+## 0.1.1 - 2026-05-05
 
 - Treat GitHub `main` as the current private pre-release source.
 - Simplified prediction entrypoint to `pifcmap -i ...`; the old `pifcmap predict ...` subcommand is intentionally removed.
 - Added Plant17 selected-species aliases and documentation for pIFCmap labels, scientific names, and UniProt official abbreviations.
 - Rejected empty selected-species lists before invoking the backend.
+- Added mutation mode via `pifcmap -im ... -k ...`, using Colab-derived conservative IDR grammar mutations and before/after pIFCmap scoring.
 
 ## 0.1.0 - 2026-04-24
 

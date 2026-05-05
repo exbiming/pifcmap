@@ -81,6 +81,22 @@ pifcmap -i AAAAAAAAAADDDDDDDDDD -o output_path
 
 For multiple sequences, use FASTA.
 
+## Generate IDR Grammar Mutants
+
+Mutation mode uses the same prediction engine as normal pIFCmap, then generates conservative IDR grammar mutants and re-predicts them. The `-k/--mutants` value is per IDR, not per protein. If a protein contains three IDRs and `-k 100` is used, pIFCmap attempts to generate 100 mutants for each IDR.
+
+```bash
+pifcmap -im proteins.fa -o mutation_out -k 100
+```
+
+For pre-called IDR FASTA:
+
+```bash
+pifcmap -im my_idrs.fa -o mutation_out -m idr -k 100
+```
+
+Mutation mode writes `pifcmap_mutation_report.tsv`, `pifcmap_mutants.fasta`, `pifcmap_mutation_wt_summary.tsv`, and `pifcmap_mutation_run_metadata.json`. The report is sorted by predicted mutation effect, so the first rows are the highest-priority experimental candidates.
+
 ## Bundled MobiDB-lite
 
 pIFCmap bundles a patched MobiDB-lite 4.0 runtime, so users do not install MobiDB-lite separately. The bundled copy keeps MobiDB-lite's predictor logic and consensus thresholds, and adds pIFCmap integration plus a small robustness patch in `consensus.py` so a failed sub-predictor returning `None` does not crash the full protein-mode run. pIFCmap also performs FASTA validation before invoking MobiDB-lite and parses its InterPro-style output into the stage09 predictor.
@@ -100,8 +116,10 @@ The pIFC prediction always uses the full frozen 17-species reference panel. Clus
 ## Common Options
 
 - `-i, --input`: input FASTA path or one raw single protein/IDR sequence.
+- `-im, --input-mutation`: mutation mode input FASTA path or one raw single protein/IDR sequence.
 - `-p, --pifc-cutoff`: formal pIFC call threshold, default `0.85`.
 - `-o, --output-path`: result folder; created automatically if it does not exist.
+- `-k, --mutants`: mutation mode only; number of mutants to generate per IDR.
 - `-m, --mode`: input type, default `prot`; use `-m idr` for pre-called IDR FASTA.
 - `-s, --selected-species`: comma-separated Plant17 reference species for cluster/function output; accepts pIFCmap labels, scientific names, or UniProt official abbreviations.
 - `-t, --threads`: worker processes.

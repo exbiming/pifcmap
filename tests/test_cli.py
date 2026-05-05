@@ -1,5 +1,6 @@
 import hashlib
 import tarfile
+from random import Random
 from types import SimpleNamespace
 
 import pandas as pd
@@ -15,6 +16,7 @@ from pifcmap.backends.run_stage09_predictor_v3 import (
 )
 from pifcmap.input_prep import prepare_input_fasta, read_and_validate_fasta
 from pifcmap.io import load_species_alias_rows, load_species_uniprot_codes
+from pifcmap.mutate import mutate_charge_ratio_feature, mutate_patterning_feature
 from pifcmap.predict import build_backend_plan, resolve_cluster_scope_args, resolve_mode_args
 from pifcmap.reference import UserInputError, check_reference_dir, install_reference, normalize_selected_species, register_reference, resolve_reference
 from pifcmap.report import build_user_facing_outputs
@@ -26,6 +28,15 @@ def test_predict_parser_accepts_mode():
     assert args.mode == "idr"
     assert args.outdir == "output_path"
     assert args.command is None
+
+
+def test_mutation_parser_accepts_input_and_mutant_count():
+    parser = build_parser()
+    args = parser.parse_args(["-im", "in.fa", "-o", "mutation_out", "-m", "idr", "-k", "10"])
+    assert args.input_mutation == "in.fa"
+    assert args.input is None
+    assert args.outdir == "mutation_out"
+    assert args.mutants == 10
 
 
 def test_mode_defaults_to_protein():
@@ -78,6 +89,26 @@ def test_public_short_options_are_lowercase():
     assert args.min_cluster_score == 0.6
 
 
+def test_input_and_mutation_input_are_mutually_exclusive():
+    parser = build_parser()
+    with pytest.raises(SystemExit):
+        parser.parse_args(["-i", "in.fa", "-im", "mut.fa", "-k", "2"])
+
+
+def test_mutation_requires_mutant_count(capsys):
+    assert main(["-im", "AAAAAADDDDDD", "-m", "idr"]) == 2
+    captured = capsys.readouterr()
+    assert "requires -k/--mutants" in captured.err
+    assert "Run: pifcmap -h" in captured.err
+
+
+def test_mutant_count_is_mutation_only(capsys):
+    assert main(["-i", "AAAAAADDDDDD", "-m", "idr", "-k", "2"]) == 2
+    captured = capsys.readouterr()
+    assert "only valid with -im" in captured.err
+    assert "Run: pifcmap -h" in captured.err
+
+
 def test_predict_subcommand_is_rejected(capsys):
     assert main(["predict", "-i", "in.fa", "-o", "output_path", "-m", "idr"]) == 2
     captured = capsys.readouterr()
@@ -104,6 +135,28 @@ def test_version_long_option_works(capsys):
     assert main(["--version"]) == 0
     captured = capsys.readouterr()
     assert "pIFCmap" in captured.out
+
+
+def test_patterning_mutation_preserves_composition():
+    seq = "KKKKKKKKKKDDDDDDDDDDSSSSSSSSSSGGGGGGGGGG"
+    result = mutate_patterning_feature(seq, "pos-neg", 2.0, Random(1))
+    assert result is not None
+    mutated, direction, mutable_position_n, changed = result
+    assert direction == "blocky_to_mixed"
+    assert mutable_position_n == 20
+    assert changed
+    assert mutated != seq
+    assert sorted(mutated) == sorted(seq)
+
+
+def test_charge_ratio_mutation_uses_intensity_and_direction():
+    result = mutate_charge_ratio_feature("RRRRKK", "R/K Ratio", 2.0, 0.50, Random(1))
+    assert result is not None
+    mutated, direction, mutable_position_n, changed = result
+    assert direction == "R_to_K"
+    assert mutable_position_n == 4
+    assert len(changed) == 2
+    assert mutated.count("K") == 4
 
 
 def test_help_shows_plant17_uniprot_codes(capsys):

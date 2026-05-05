@@ -6,6 +6,7 @@ import textwrap
 
 from .config import DEFAULT_REFERENCE_PRESET
 from .io import load_species_uniprot_codes
+from .mutate import run_mutation
 from .predict import run_predict
 from .reference import (
     PIFCMapError,
@@ -27,7 +28,14 @@ class PIFCMapArgumentParser(argparse.ArgumentParser):
 
 def add_predict_arguments(parser: argparse.ArgumentParser) -> None:
     uniprot_codes = ", ".join(load_species_uniprot_codes())
-    parser.add_argument("-i", "--input", help="Input FASTA file path, or one raw single protein/IDR sequence.")
+    input_group = parser.add_mutually_exclusive_group()
+    input_group.add_argument("-i", "--input", help="Input FASTA file path, or one raw single protein/IDR sequence.")
+    input_group.add_argument(
+        "-im",
+        "--input-mutation",
+        dest="input_mutation",
+        help="Mutation mode input FASTA file path, or one raw single protein/IDR sequence.",
+    )
     parser.add_argument(
         "-o",
         "--output-path",
@@ -62,6 +70,7 @@ def add_predict_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("-p", "--pifc-cutoff", type=float, default=0.85, help="Formal pIFC call threshold. Default: 0.85.")
     parser.add_argument("-c", "--min-cluster-score", type=float, default=None, help="Display filter for cluster hits only; does not change pIFC prediction.")
+    parser.add_argument("-k", "--mutants", type=int, default=None, help="Mutation mode only: mutants to generate per IDR.")
     parser.add_argument("-v", "--verbose", action="store_true", help="Verbose wrapper logging.")
     parser.add_argument("--prefix", default="pifcmap", help="User-facing output prefix. Default: pifcmap.")
 
@@ -75,9 +84,11 @@ def build_parser() -> argparse.ArgumentParser:
             """\
             Typical workflow:
               pifcmap -i proteins.fa
+              pifcmap -im proteins.fa -o mutation_out -k 100
 
             The default Plant17 reference is installed automatically on first use.
             Full-length protein FASTA is the default input mode; use '-m idr' for pre-called IDRs.
+            Mutation mode generates -k grammar mutants per IDR and sorts them by predicted effect.
             Omit '-s/--selected-species' for global cluster/function output.
             Use 'pifcmap ref ...' only for reference management.
             """
@@ -168,6 +179,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
+        if getattr(args, "input_mutation", None):
+            return run_mutation(args)
+        if getattr(args, "mutants", None) is not None:
+            raise UserInputError("-k/--mutants is only valid with -im/--input-mutation.")
         return run_predict(args)
     except PIFCMapError as exc:
         hint = "\nRun: pifcmap -h" if isinstance(exc, UserInputError) else ""

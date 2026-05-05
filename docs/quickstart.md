@@ -57,6 +57,26 @@ pifcmap \
   -m idr
 ```
 
+## 5. Generate Grammar Mutants
+
+Use `-im` instead of `-i` and set `-k/--mutants`. The mutant count is per IDR.
+
+```bash
+pifcmap \
+  -im proteins.fa \
+  -o mutation_out \
+  -k 100
+```
+
+The main mutation files are:
+
+- `mutation_out/pifcmap_mutation_report.tsv`
+- `mutation_out/pifcmap_mutants.fasta`
+- `mutation_out/pifcmap_mutation_wt_summary.tsv`
+- `mutation_out/pifcmap_mutation_run_metadata.json`
+
+`pifcmap_mutation_report.tsv` is sorted by predicted effect, so the first rows are the strongest mutant candidates.
+
 Notes:
 
 - Protein mode is the default and uses the bundled patched MobiDB-lite runtime.

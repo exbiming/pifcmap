@@ -33,6 +33,24 @@ Important behavior:
 - `-p/--pifc-cutoff` controls formal pIFC calls. The default is `0.85`.
 - Candidates can exist even when there is no formal call.
 
+## Mutation Output
+
+Mutation mode is enabled with `-im/--input-mutation` and requires `-k/--mutants`. It first predicts WT IDRs, generates grammar mutants, then re-predicts the mutants with the same reference and user options.
+
+Main mutation files:
+
+- `<prefix>_mutation_report.tsv`: one row per mutant, sorted by predicted effect. The first rows are the highest-priority candidates.
+- `<prefix>_mutants.fasta`: mutated IDR sequences in the same order as the report.
+- `<prefix>_mutation_wt_summary.tsv`: WT IDR prediction summary before mutation.
+- `<prefix>_mutation_run_metadata.json`: mutation rules, hidden defaults, reference, and command metadata.
+
+Important behavior:
+
+- `-k/--mutants` is per IDR, not per protein.
+- Protein-mode mutation still analyzes IDRs; full-length proteins are only used to call IDRs with the bundled MobiDB-lite runtime.
+- `-s/--selected-species` changes displayed cluster/function hits for WT and mutants, but it does not change mutant generation or pIFC prediction.
+- Internal WT and mutant backend outputs are kept under `<output_path>/_pifcmap_internal/` for traceability.
+
 ## Input Validation
 
 FASTA input is validated before prediction. If any record is malformed or contains unsupported residues, pIFCmap stops the run and reports the failing line/record. A normalized copy of valid input is written under:

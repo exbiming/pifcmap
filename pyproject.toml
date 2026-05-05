@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pifcmap"
-version = "0.1.0"
+version = "0.1.1"
 description = "Map plant IDRs onto a frozen cross-species grammar atlas and pIFC classes."
 readme = "README.md"
 requires-python = ">=3.10"

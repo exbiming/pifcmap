@@ -27,9 +27,21 @@ pifcmap \
   -m idr
 ```
 
+## Mutation Mode
+
+```bash
+pifcmap \
+  -im proteins.fa \
+  -o mutation_out \
+  -k 100
+```
+
+For pre-called IDRs, add `-m idr`. The `-k/--mutants` value is per IDR, not per protein. Mutation mode reuses the same reference, pIFC cutoff, selected-species display, thread, and scramble options as prediction mode.
+
 ## Important Flags
 
 - `-i, --input`: input FASTA path or one raw single protein/IDR sequence.
+- `-im, --input-mutation`: mutation mode input FASTA path or one raw single protein/IDR sequence.
 - `-m, --mode {idr,prot,protein}`: input sequence type, default `prot`.
 - `-o, --output-path`: output folder for result files; relative and absolute paths are supported.
 - `-r, --reference`: reference preset name or reference directory path, default `plant17_v2026.04.23`.
@@ -38,6 +50,7 @@ pifcmap \
 - `-s, --selected-species`: comma-separated selected Plant17 reference species for cluster/function output; accepts pIFCmap labels, scientific names, or UniProt official abbreviations. See `docs/species.md` for the complete table.
 - `-p, --pifc-cutoff`: formal pIFC call threshold, default `0.85`.
 - `-c, --min-cluster-score`: display filter for cluster hits only.
+- `-k, --mutants`: mutation mode only; number of mutants to generate per IDR.
 - `--prefix`: output prefix for user-facing files, default `pifcmap`.
 - `-v, --verbose`: print the backend command.
 - `--version`: print the pIFCmap version.
@@ -46,6 +59,8 @@ pifcmap \
 Cluster/function output is global by default. When `-s/--selected-species` is supplied, pIFCmap reports cluster/function hits within the selected reference species. pIFC prediction always uses the full frozen reference panel.
 
 pIFCmap always displays the top 3 cluster/function hits in the public output.
+
+Mutation mode sorts `pifcmap_mutation_report.tsv` by predicted effect. It uses conservative Colab-derived grammar mutations: patterning rearrangements are prioritized, R/K and E/D ratio mutations use 50%, 75%, and 100% intensity candidates, and automatic amino-acid fraction replacement is disabled by default.
 
 For the default `plant17_v2026.04.23` reference, `ORYSI` uniquely means `osat_zs97`; other indica rice assemblies are not valid selected-species targets in this release.
 
