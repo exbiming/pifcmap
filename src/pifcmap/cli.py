@@ -6,7 +6,6 @@ import textwrap
 
 from .config import DEFAULT_REFERENCE_PRESET
 from .io import load_species_uniprot_codes
-from .mutate import run_mutation
 from .predict import run_predict
 from .reference import (
     PIFCMapError,
@@ -180,6 +179,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if getattr(args, "input_mutation", None):
+            from .mutate import run_mutation
+
             return run_mutation(args)
         if getattr(args, "mutants", None) is not None:
             raise UserInputError("-k/--mutants is only valid with -im/--input-mutation.")

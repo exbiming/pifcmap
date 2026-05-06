@@ -1,4 +1,8 @@
 import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
 import tarfile
 from random import Random
 from types import SimpleNamespace
@@ -8,7 +12,7 @@ import pytest
 
 from pifcmap.config import DEFAULT_REFERENCE_ARCHIVE, DEFAULT_REFERENCE_CHECKSUM
 from pifcmap.cli import build_parser, main
-from pifcmap.backends.nardini90_core import BAD_RESIDUES
+from pifcmap.backends.nardini90_core import BAD_RESIDUES, NUMBA_DISK_CACHE
 from pifcmap.backends.run_stage09_predictor_v3 import (
     clear_backend_prediction_outputs,
     load_query_idrs_from_idr_fasta,
@@ -135,6 +139,34 @@ def test_version_long_option_works(capsys):
     assert main(["--version"]) == 0
     captured = capsys.readouterr()
     assert "pIFCmap" in captured.out
+
+
+def test_cli_version_does_not_import_mutation_backend():
+    repo_root = Path(__file__).resolve().parents[1]
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(repo_root / "src")
+    script = (
+        "import sys; "
+        "from pifcmap.cli import main; "
+        "code = main(['--version']); "
+        "assert 'pifcmap.mutate' not in sys.modules; "
+        "assert 'pifcmap.backends.nardini90_core' not in sys.modules; "
+        "raise SystemExit(code)"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=repo_root,
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert "pIFCmap" in completed.stdout
+
+
+def test_numba_disk_cache_is_disabled_for_source_installs():
+    assert NUMBA_DISK_CACHE is False
 
 
 def test_patterning_mutation_preserves_composition():

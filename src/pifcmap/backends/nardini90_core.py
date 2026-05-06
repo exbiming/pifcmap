@@ -40,6 +40,11 @@ except Exception:  # noqa: BLE001
         return _decorator
 
 
+# Keep numba JIT enabled but avoid disk-cache locator failures in editable or
+# source installs. This changes startup/cache behavior only, not calculations.
+NUMBA_DISK_CACHE = False
+
+
 STAGE2_META_COLUMNS = [
     "panel_id",
     "display_name",
@@ -481,7 +486,7 @@ def get_scramble_seqs_vals(myseq: str, num_seqs: int, fracsall: list[float], rng
     return alpha, amean, avar, scr_vals
 
 
-@njit(cache=True)
+@njit(cache=NUMBA_DISK_CACHE)
 def _build_prefix_counts(encoded: np.ndarray, n_groups: int) -> np.ndarray:
     prefix = np.zeros((n_groups, encoded.shape[0] + 1), dtype=np.int32)
     for pos in range(encoded.shape[0]):
@@ -491,7 +496,7 @@ def _build_prefix_counts(encoded: np.ndarray, n_groups: int) -> np.ndarray:
     return prefix
 
 
-@njit(cache=True)
+@njit(cache=NUMBA_DISK_CACHE)
 def _omega_from_prefix(prefix: np.ndarray, seq_len: int, group_idx: int) -> float:
     full_count = prefix[group_idx, seq_len]
     sig_all = ((full_count / seq_len) - (1 - (full_count / seq_len))) ** 2
@@ -509,7 +514,7 @@ def _omega_from_prefix(prefix: np.ndarray, seq_len: int, group_idx: int) -> floa
     return total_asym / n_windows
 
 
-@njit(cache=True)
+@njit(cache=NUMBA_DISK_CACHE)
 def _kappa_from_prefix(prefix: np.ndarray, seq_len: int, group1: int, group2: int) -> float:
     full_count1 = prefix[group1, seq_len]
     full_count2 = prefix[group2, seq_len]
@@ -537,7 +542,7 @@ def _kappa_from_prefix(prefix: np.ndarray, seq_len: int, group1: int, group2: in
     return total_asym / n_windows
 
 
-@njit(cache=True)
+@njit(cache=NUMBA_DISK_CACHE)
 def _active_patterning_values_from_encoded(
     encoded: np.ndarray,
     group1_indices: np.ndarray,
@@ -557,7 +562,7 @@ def _active_patterning_values_from_encoded(
     return values
 
 
-@njit(cache=True)
+@njit(cache=NUMBA_DISK_CACHE)
 def _shuffle_in_place(encoded: np.ndarray) -> None:
     for idx in range(encoded.shape[0] - 1, 0, -1):
         swap_idx = np.random.randint(0, idx + 1)
@@ -566,7 +571,7 @@ def _shuffle_in_place(encoded: np.ndarray) -> None:
         encoded[swap_idx] = tmp
 
 
-@njit(cache=True)
+@njit(cache=NUMBA_DISK_CACHE)
 def _scramble_active_values_numba(
     encoded: np.ndarray,
     group1_indices: np.ndarray,
