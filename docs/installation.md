@@ -92,3 +92,5 @@ Then run the smoke test in `docs/quickstart.md`.
 - Bioconda recipe submission
 
 The frozen reference bundle will remain separate from the source package.
+
+Software versions and reference bundle versions are independent; see `docs/versioning.md`.

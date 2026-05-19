@@ -14,6 +14,8 @@ Use it when you have plant IDR sequences, or full-length plant proteins, and wan
 
 Current release state: private pre-release.
 
+Current software version: `1.2.1`.
+
 Implemented:
 
 - installable Python package
@@ -148,6 +150,7 @@ The pIFC prediction always uses the full frozen 17-species reference panel. Clus
 - `docs/species.md`: valid Plant17 species labels, scientific names, and UniProt official abbreviations for `-s`.
 - `docs/outputs.md`: output file meanings.
 - `docs/reference.md`: reference bundle management.
+- `docs/versioning.md`: software and reference versioning policy.
 
 ## Citation
 

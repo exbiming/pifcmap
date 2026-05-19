@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use pIFCmap, please cite the associated manuscript or software release."
 title: "pIFCmap: mapping plant IDRs onto a frozen cross-species grammar atlas"
-version: "0.1.1"
-date-released: "2026-05-05"
+version: "1.2.1"
+date-released: "2026-05-20"
 authors:
   - family-names: "exbiming"
     email: "2178043959@qq.com"

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1 - 2026-05-20
+
+- Adopted the `x.y.z` release scheme where `x` starts at 1, `x` marks major architecture changes, `y` marks feature additions, and `z` marks bug fixes or release-mechanism fixes.
+- Unified the current software version as `1.2.1`.
+- Decoupled default reference downloads from software release tags by using the dedicated `reference-assets` GitHub Release for reference bundles.
+- Kept the default reference preset as `plant17_v2026.04.23`; reference data versions remain separate from software versions.
+
 ## 0.1.1 - 2026-05-05
 
 - Treat GitHub `main` as the current private pre-release source.

@@ -8,7 +8,9 @@ For internal development:
 - do not commit reference bundles into the source repository
 - run tests before pushing
 - keep `pifcmap` CLI behavior compatible with documented examples
+- choose the next version using `docs/versioning.md`
 - update `CHANGELOG.md` for user-visible changes
+- keep software release tags separate from reference bundle versions
 
 Before public release:
 

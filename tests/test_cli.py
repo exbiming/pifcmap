@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from pifcmap.config import DEFAULT_REFERENCE_ARCHIVE, DEFAULT_REFERENCE_CHECKSUM
+from pifcmap.config import DEFAULT_REFERENCE_ARCHIVE, DEFAULT_REFERENCE_CHECKSUM, DEFAULT_REFERENCE_RELEASE_TAG
 from pifcmap.cli import build_parser, main
 from pifcmap.backends.nardini90_core import BAD_RESIDUES, NUMBA_DISK_CACHE
 from pifcmap.backends.run_stage09_predictor_v3 import (
@@ -22,7 +22,7 @@ from pifcmap.input_prep import prepare_input_fasta, read_and_validate_fasta
 from pifcmap.io import load_species_alias_rows, load_species_uniprot_codes
 from pifcmap.mutate import mutate_charge_ratio_feature, mutate_patterning_feature
 from pifcmap.predict import build_backend_plan, resolve_cluster_scope_args, resolve_mode_args
-from pifcmap.reference import UserInputError, check_reference_dir, install_reference, normalize_selected_species, register_reference, resolve_reference
+from pifcmap.reference import UserInputError, check_reference_dir, download_reference_assets, install_reference, normalize_selected_species, register_reference, resolve_reference
 from pifcmap.report import build_user_facing_outputs
 
 
@@ -404,6 +404,30 @@ def test_install_reference_from_configured_asset_url(monkeypatch, tmp_path):
 
     assert target == (tmp_path / "refs" / "plant17_v2026.04.23").resolve()
     assert check_reference_dir(target)["manifest_species_n"] == 1
+
+
+def test_download_reference_assets_uses_reference_assets_release(monkeypatch, tmp_path):
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        pattern = command[command.index("--pattern") + 1]
+        outdir = Path(command[command.index("--dir") + 1])
+        outdir.mkdir(parents=True, exist_ok=True)
+        (outdir / pattern).write_text("placeholder\n")
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.delenv("PIFCMAP_REFERENCE_DOWNLOAD_BASE_URL", raising=False)
+    monkeypatch.setattr("pifcmap.reference.shutil.which", lambda name: "/usr/bin/gh" if name == "gh" else None)
+    monkeypatch.setattr("pifcmap.reference.subprocess.run", fake_run)
+
+    archive_path, checksum_path = download_reference_assets(tmp_path)
+
+    assert DEFAULT_REFERENCE_RELEASE_TAG == "reference-assets"
+    assert archive_path.name == DEFAULT_REFERENCE_ARCHIVE
+    assert checksum_path.name == DEFAULT_REFERENCE_CHECKSUM
+    assert len(calls) == 2
+    assert all(command[3] == "reference-assets" for command in calls)
 
 
 @pytest.mark.parametrize("bad_name", ["../evil", "/tmp/evil", "foo/bar"])

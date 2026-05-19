@@ -7,7 +7,7 @@ from .version import APP_NAME
 
 DEFAULT_REFERENCE_PRESET = "plant17_v2026.04.23"
 DEFAULT_REFERENCE_ROOT = Path(os.environ.get("PIFCMAP_REFERENCE_ROOT", "")).expanduser() if os.environ.get("PIFCMAP_REFERENCE_ROOT", "").strip() else Path.home() / ".pifcmap" / "references"
-DEFAULT_REFERENCE_RELEASE_TAG = "v0.1.0"
+DEFAULT_REFERENCE_RELEASE_TAG = "reference-assets"
 DEFAULT_REFERENCE_REPO = "exbiming/pifcmap"
 DEFAULT_REFERENCE_ARCHIVE = "pifcmap-reference-plant17-v2026.04.23.tar.gz"
 DEFAULT_REFERENCE_CHECKSUM = "pifcmap-reference-plant17-v2026.04.23.tar.gz.sha256"
