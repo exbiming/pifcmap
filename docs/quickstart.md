@@ -1,22 +1,23 @@
 # Quickstart
 
-This is the shortest end-to-end path for a private pre-release user.
+This is the shortest end-to-end path for a private Release user on Linux/WSL x86-64 with Python 3.10-3.11.
 
 ## 1. Install
 
 ```bash
-git clone git@github.com:exbiming/pifcmap.git
-cd pifcmap
-git checkout main
-mamba env create -n pifcmap -f environment.yml
-bash scripts/install_pifcmap_editable.sh pifcmap
+gh release download v1.2.2 \
+  --repo exbiming/pifcmap \
+  --pattern 'pifcmap-1.2.2-py3-none-linux_x86_64.whl' \
+  --pattern 'pifcmap-v1.2.2-linux-64-environment.yml'
+mamba env create -n pifcmap -f pifcmap-v1.2.2-linux-64-environment.yml
 conda activate pifcmap
+python -m pip install ./pifcmap-1.2.2-py3-none-linux_x86_64.whl --no-deps
 pifcmap --version
 ```
 
 ## 2. Run The Bundled Protein Smoke Test
 
-The first run automatically installs the default `plant17_v2026.04.23` reference from GitHub Release assets if it is not already present. For the private pre-release, `gh` must be installed, authenticated, and authorized for `exbiming/pifcmap`.
+The first run automatically installs the default `plant17_v2026.04.23` reference from GitHub Release assets if it is not already present. While the repository is private, `gh` must be installed, authenticated, and authorized for `exbiming/pifcmap`.
 
 ```bash
 pifcmap \
@@ -80,8 +81,8 @@ The main mutation files are:
 Notes:
 
 - Protein mode is the default and uses the bundled patched MobiDB-lite runtime.
-- Public cluster/function output always reports top 3 hits.
-- `-s/--selected-species` restricts cluster/function output to selected Plant17 species; omit it for global output and see `docs/species.md` for valid labels, scientific names, and UniProt codes.
+- Global cluster/function output reports up to three hits per query.
+- `-s/--selected-species` reports up to three hits per query for each selected Plant17 species; omit it for global output and see `docs/species.md` for valid labels, scientific names, and UniProt codes.
 - `-c/--min-cluster-score` filters displayed cluster hits only; it does not change pIFC prediction.
 - Use `pifcmap ref install plant17_v2026.04.23` only if you want to install the default reference before the first prediction.
 - If a command fails to parse, run `pifcmap -h`.

@@ -12,9 +12,9 @@ Use it when you have plant IDR sequences, or full-length plant proteins, and wan
 
 ## Status
 
-Current release state: private pre-release.
+Current release state: private GitHub release.
 
-Current software version: `1.2.1`.
+Current software version: `1.2.2`.
 
 Implemented:
 
@@ -42,21 +42,24 @@ The `-i/--input` value can be a FASTA file path or one raw single protein sequen
 
 ## Download And Install
 
-The current private repository uses SSH access.
+Version 1.2.2 is distributed as a Linux x86-64 wheel for Python 3.10-3.11. The repository is currently private, so GitHub CLI must be authenticated before downloading Release assets.
 
 ```bash
-git clone git@github.com:exbiming/pifcmap.git
-cd pifcmap
-git checkout main
-mamba env create -n pifcmap -f environment.yml
-bash scripts/install_pifcmap_editable.sh pifcmap
+gh release download v1.2.2 \
+  --repo exbiming/pifcmap \
+  --pattern 'pifcmap-1.2.2-py3-none-linux_x86_64.whl' \
+  --pattern 'pifcmap-v1.2.2-linux-64-environment.yml'
+mamba env create -n pifcmap -f pifcmap-v1.2.2-linux-64-environment.yml
 conda activate pifcmap
+python -m pip install ./pifcmap-1.2.2-py3-none-linux_x86_64.whl --no-deps
 pifcmap --version
 ```
 
-The environment file installs runtime dependencies. The helper script installs the local pIFCmap source with `pip install -e . --no-build-isolation --no-deps` and runs basic import checks. The frozen Plant17 reference is stored as a GitHub Release asset and is installed automatically on first prediction. For the private pre-release, make sure GitHub CLI is installed and authenticated with access to `exbiming/pifcmap`.
+The frozen Plant17 reference is stored separately in the `reference-assets` GitHub Release and is installed automatically on first prediction. For the private release, make sure GitHub CLI is available in `PATH` and authenticated with access to `exbiming/pifcmap`.
 
 `matplotlib-base` is included because `localcider==0.1.21` imports it. Some low-level packages such as `xorg-libxau` and `xorg-libxdmcp` may appear during conda installation as indirect `matplotlib-base` dependencies; they are not pIFCmap feature modules.
+
+Release validation must run against an installed wheel from a directory outside the source checkout. `scripts/run_release_smoke_tests.sh` exercises protein, IDR, and mutation modes plus common invalid-input cases.
 
 ## Quick Smoke Test
 
@@ -113,7 +116,7 @@ User-facing files use the selected prefix, default `pifcmap`:
 - `pifcmap_pifc_calls.tsv`: formal pIFC calls after the cutoff.
 - `pifcmap_run_metadata.json`: command and reference metadata.
 
-The pIFC prediction always uses the full frozen 17-species reference panel. Cluster/function output is global by default; provide `-s/--selected-species` to restrict cluster/function output to selected reference species. `-s` accepts the Plant17 pIFCmap label, scientific name, or UniProt official abbreviation; see `docs/species.md` for the full table. In the default reference, `ORYSI` uniquely means `osat_zs97`.
+The pIFC prediction always uses the full frozen 17-species reference panel. Cluster/function output is global by default. With `-s/--selected-species`, pIFCmap reports up to three cluster/function hits separately for each selected reference species; multiple selected species can therefore produce more than three rows per query. `-s` accepts the Plant17 pIFCmap label, scientific name, or UniProt official abbreviation; see `docs/species.md` for the full table. In the default reference, `ORYSI` uniquely means `osat_zs97`.
 
 ## Common Options
 
@@ -129,18 +132,19 @@ The pIFC prediction always uses the full frozen 17-species reference panel. Clus
 - `-c, --min-cluster-score`: display filter for cluster output only; it does not change pIFC prediction.
 - `--prefix`: output prefix for user-facing files, default `pifcmap`.
 - `-v, --verbose`: print the backend command for debugging.
-- `--version`: print the pIFCmap version.
+- `--version`: check core Python runtime dependencies, then print the pIFCmap version.
 - `-h, --help`: show help.
 
 ## Troubleshooting
 
-- Default reference install fails: confirm GitHub CLI is installed, authenticated, and has access to the private repository; then run `pifcmap ref install plant17_v2026.04.23`.
+- Default reference install fails: confirm GitHub CLI is installed, authenticated, and has access to the private repository; then run `pifcmap ref install plant17_v2026.04.23`. A successful install prints an `ok` reference integrity summary.
 - Custom reference not found: run `pifcmap ref list`, `pifcmap ref check plant17_v2026.04.23`, or pass a valid reference directory path with `-r`.
 - Input FASTA fails before prediction: fix the reported line/record; pIFCmap stops the full run if any FASTA record is malformed.
 - Some IDRs are missing from IDR-mode output: check `input_idrs/input_idrs_rejected_bad_residue.tsv` for unsupported residues.
 - Selected-species output fails: check `-s/--selected-species`, for example `-s ARATH,ORYSJ`; see `docs/species.md` for valid Plant17 names.
 - Command-line parsing fails: run `pifcmap -h`.
-- Reusing an output directory is allowed, but inspect `pifcmap_run_metadata.json` to confirm the command and reference used for the current run.
+- Reusing an output directory is allowed. Known same-prefix outputs from the preceding run are cleared before new input is processed, and `pifcmap_run_metadata.json` records input hashes, reference identity, runtime versions, and the parameters used for the current run.
+- Non-default `-p/--pifc-cutoff` or `-n/--num-scrambles` values are allowed, but pIFCmap prints a warning and records them as user overrides in metadata.
 
 ## More Documentation
 
@@ -154,7 +158,7 @@ The pIFC prediction always uses the full frozen 17-species reference panel. Clus
 
 ## Citation
 
-Citation information will be added after manuscript submission or release.
+Citation information will be updated after manuscript submission. Until then, cite the versioned software release described in `CITATION.cff`.
 
 ## License
 

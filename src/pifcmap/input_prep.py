@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 import gzip
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from .provenance import sha256_file, sha256_text
 from .reference import UserInputError
 
 
 VALID_AA = set("ACDEFGHIKLMNPQRSTVWY")
 FASTA_EXTENSIONS = {".fa", ".faa", ".fasta", ".fsa", ".fas", ".gz"}
+OUTPUT_PREFIX_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
+RESERVED_OUTPUT_PREFIXES = {"per_query", "stage09", "stage09_user"}
 
 
 @dataclass(frozen=True)
@@ -16,6 +20,8 @@ class PreparedInput:
     fasta_path: Path
     source_kind: str
     record_count: int
+    source_sha256: str
+    validated_fasta_sha256: str
 
 
 def _open_text(path: Path):
@@ -58,6 +64,7 @@ def read_and_validate_fasta(path: Path) -> list[tuple[str, str]]:
     current_start = 0
     chunks: list[str] = []
     seen_header = False
+    seen_ids: set[str] = set()
     last_line_no = 0
 
     try:
@@ -81,6 +88,9 @@ def read_and_validate_fasta(path: Path) -> list[tuple[str, str]]:
                 if not header:
                     raise _format_error(path, line_no, "header is empty")
                 current_id = header.split()[0]
+                if current_id in seen_ids:
+                    raise _format_error(path, line_no, "duplicate record identifier", current_id)
+                seen_ids.add(current_id)
                 current_start = line_no
                 chunks = []
                 continue
@@ -116,6 +126,20 @@ def _normalize_raw_sequence(raw: str) -> str:
     return "".join(raw.split()).upper()
 
 
+def validate_output_prefix(raw_prefix: str) -> str:
+    prefix = str(raw_prefix or "").strip()
+    if not OUTPUT_PREFIX_PATTERN.fullmatch(prefix):
+        raise UserInputError(
+            "--prefix must be a single safe filename component (1-128 characters; "
+            "letters, digits, '.', '_', and '-' only; first character must be alphanumeric)."
+        )
+    if prefix in RESERVED_OUTPUT_PREFIXES:
+        raise UserInputError(
+            f"--prefix '{prefix}' is reserved because it would overwrite an internal pIFCmap output."
+        )
+    return prefix
+
+
 def prepare_input_fasta(raw_input: str, output_dir: Path) -> PreparedInput:
     if not raw_input or not str(raw_input).strip():
         raise UserInputError("Input is required. Use -i/--input.")
@@ -128,7 +152,13 @@ def prepare_input_fasta(raw_input: str, output_dir: Path) -> PreparedInput:
         rows = read_and_validate_fasta(candidate)
         out_path = prep_dir / "validated_input.fasta"
         write_fasta(out_path, rows)
-        return PreparedInput(fasta_path=out_path.resolve(), source_kind="fasta_file", record_count=len(rows))
+        return PreparedInput(
+            fasta_path=out_path.resolve(),
+            source_kind="fasta_file",
+            record_count=len(rows),
+            source_sha256=sha256_file(candidate),
+            validated_fasta_sha256=sha256_file(out_path),
+        )
 
     if _looks_like_missing_path(str(raw_input)):
         raise UserInputError(f"Input FASTA file not found: {raw_input}")
@@ -142,4 +172,10 @@ def prepare_input_fasta(raw_input: str, output_dir: Path) -> PreparedInput:
 
     out_path = prep_dir / "query_from_sequence.fasta"
     write_fasta(out_path, [("query_1", seq)])
-    return PreparedInput(fasta_path=out_path.resolve(), source_kind="raw_sequence", record_count=1)
+    return PreparedInput(
+        fasta_path=out_path.resolve(),
+        source_kind="raw_sequence",
+        record_count=1,
+        source_sha256=sha256_text(seq),
+        validated_fasta_sha256=sha256_file(out_path),
+    )

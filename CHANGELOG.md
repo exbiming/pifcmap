@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.2 - 2026-09-07
+
+- Added runtime dependency self-checking to `pifcmap --version`; the command now reports broken Python dependencies before printing the version.
+- Made reference installation staged and rollback-safe, with retry/timeout-aware downloads, an archive-SHA256 install receipt, and an automatic post-install integrity summary.
+- Corrected `best_cluster_*` summary fields so they follow the frozen cluster/function ranking rather than selecting a second time by confidence alone.
+- Added duplicate FASTA-ID and safe output-prefix validation, deterministic cleanup of known stale outputs, and explicit warnings for non-default scientific parameters.
+- Added input digests, reference identity, dependency versions, and validated-default status to run metadata.
+- Restricted binary distributions to Linux x86-64 and Python 3.10-3.11 because the bundled MobiDB-lite runtime contains Linux x86-64 executables.
+- Added installed-wheel release smoke and regression testing across protein, IDR, and mutation modes.
+- Kept `gh` out of the `--version` dependency check; it is only required when automatic private reference download is needed.
+- Did not change prediction, pIFC, 90D, or mutation algorithms.
+
 ## 1.2.1 - 2026-05-20
 
 - Adopted the `x.y.z` release scheme where `x` starts at 1, `x` marks major architecture changes, `y` marks feature additions, and `z` marks bug fixes or release-mechanism fixes.

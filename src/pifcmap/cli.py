@@ -4,7 +4,8 @@ import argparse
 import sys
 import textwrap
 
-from .config import DEFAULT_REFERENCE_PRESET
+from .config import DEFAULT_NUM_SCRAMBLES, DEFAULT_PIFC_CUTOFF, DEFAULT_REFERENCE_PRESET
+from .health import check_runtime_dependencies
 from .io import load_species_uniprot_codes
 from .predict import run_predict
 from .reference import (
@@ -17,6 +18,15 @@ from .reference import (
     resolve_reference,
 )
 from .version import APP_NAME, __version__
+
+
+def _print_reference_install_summary(reference_name: str, target) -> None:
+    summary = check_reference_dir(target, strict_external_paths=True)
+    print("reference\tstatus\tpath\tmanifest_species_n\tcalibration_raw_file_n")
+    print(
+        f"{reference_name}\tok\t{summary['reference_dir']}\t"
+        f"{summary['manifest_species_n']}\t{summary['calibration_raw_file_n']}"
+    )
 
 
 class PIFCMapArgumentParser(argparse.ArgumentParser):
@@ -56,7 +66,13 @@ def add_predict_arguments(parser: argparse.ArgumentParser) -> None:
         help=f"Reference preset name or bundle path. Default: {DEFAULT_REFERENCE_PRESET}.",
     )
     parser.add_argument("-t", "--threads", type=int, default=8, help="Worker processes. Default: 8.")
-    parser.add_argument("-n", "--num-scrambles", type=int, default=100000, help="NARDINI-style patterning scramble count. Default: 100000.")
+    parser.add_argument(
+        "-n",
+        "--num-scrambles",
+        type=int,
+        default=DEFAULT_NUM_SCRAMBLES,
+        help=f"NARDINI-style patterning scramble count. Default: {DEFAULT_NUM_SCRAMBLES}.",
+    )
     parser.add_argument(
         "-s",
         "--selected-species",
@@ -64,10 +80,17 @@ def add_predict_arguments(parser: argparse.ArgumentParser) -> None:
         help=(
             "Comma-separated Plant17 reference species for cluster/function output. "
             "Accepts pIFCmap labels, scientific names, or UniProt codes. "
-            f"UniProt codes: {uniprot_codes}. Omit for global output."
+            "Returns up to three ranked cluster/function hits per selected species; "
+            f"pIFC inference still uses all 17 references. UniProt codes: {uniprot_codes}. Omit for global output."
         ),
     )
-    parser.add_argument("-p", "--pifc-cutoff", type=float, default=0.85, help="Formal pIFC call threshold. Default: 0.85.")
+    parser.add_argument(
+        "-p",
+        "--pifc-cutoff",
+        type=float,
+        default=DEFAULT_PIFC_CUTOFF,
+        help=f"Formal pIFC call threshold. Default: {DEFAULT_PIFC_CUTOFF}.",
+    )
     parser.add_argument("-c", "--min-cluster-score", type=float, default=None, help="Display filter for cluster hits only; does not change pIFC prediction.")
     parser.add_argument("-k", "--mutants", type=int, default=None, help="Mutation mode only: mutants to generate per IDR.")
     parser.add_argument("-v", "--verbose", action="store_true", help="Verbose wrapper logging.")
@@ -139,6 +162,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(raw_argv)
 
     if getattr(args, "version", False):
+        dependency_errors = check_runtime_dependencies()
+        if dependency_errors:
+            print(f"[pIFCmap] Runtime dependency check failed for {APP_NAME} {__version__}.", file=sys.stderr)
+            for error in dependency_errors:
+                print(f"[pIFCmap] missing/broken: {error}", file=sys.stderr)
+            print("[pIFCmap] Reinstall dependencies with environment.yml, then rerun pifcmap --version.", file=sys.stderr)
+            return 1
         print(f"{APP_NAME} {__version__}")
         return 0
 
@@ -164,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
             if getattr(args, "ref_action", "") == "install":
                 target = install_reference(args.reference, force=args.force)
-                print(f"installed\t{args.reference}\t{target}")
+                _print_reference_install_summary(args.reference, target)
                 return 0
             if getattr(args, "ref_action", "") == "register":
                 target = register_reference(args.name, args.path, copy=args.copy, force=args.force)

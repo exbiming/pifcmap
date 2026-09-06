@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import json
 import os
 import shutil
 import subprocess
 import tarfile
 import tempfile
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -20,6 +23,12 @@ from .config import (
     REFERENCE_DOWNLOAD_BASE_URL_ENV,
 )
 from .io import load_species_alias_map, normalize_token
+from .provenance import REFERENCE_INSTALL_RECEIPT
+
+REFERENCE_DOWNLOAD_ATTEMPTS = 3
+REFERENCE_DOWNLOAD_TIMEOUT_SECONDS = 120
+REFERENCE_GH_TIMEOUT_SECONDS = 600
+REFERENCE_RELEASE_URL = f"https://github.com/{DEFAULT_REFERENCE_REPO}/releases/tag/{DEFAULT_REFERENCE_RELEASE_TAG}"
 
 
 class PIFCMapError(RuntimeError):
@@ -112,12 +121,16 @@ def _read_manifest_rows(reference_dir: Path) -> list[dict[str, str]]:
 
 def check_reference_dir(reference_dir: Path, *, strict_external_paths: bool = True) -> dict[str, object]:
     reference_dir = reference_dir.expanduser().resolve()
-    missing = [name for name in REFERENCE_REQUIRED_FILES if not (reference_dir / name).exists()]
+    missing = [name for name in REFERENCE_REQUIRED_FILES if not (reference_dir / name).is_file()]
     if missing:
         raise ReferenceError(
             f"Reference directory is incomplete: {reference_dir}. Missing files: {', '.join(missing)}"
         )
     rows = _read_manifest_rows(reference_dir)
+    if not rows:
+        raise ReferenceError(
+            f"Reference manifest contains no species rows: {reference_dir / 'stage09_reference_manifest.tsv'}"
+        )
     missing_columns = sorted({col for col in MANIFEST_PATH_COLUMNS if rows and col not in rows[0]})
     if missing_columns:
         raise ReferenceError(
@@ -138,7 +151,8 @@ def check_reference_dir(reference_dir: Path, *, strict_external_paths: bool = Tr
                 path = raw_path
             else:
                 path = reference_dir / raw_path
-            if not path.exists():
+            expected_exists = path.is_dir() if col == "stage7_dir" else path.is_file()
+            if not expected_exists:
                 missing_external.append(f"{row.get('species', '?')}:{col}={raw}")
 
     calibration_dir = reference_dir / "calibration_raw"
@@ -186,6 +200,32 @@ def list_references(root: Path | None = None) -> list[dict[str, str]]:
     return rows
 
 
+def _remove_registry_entry(path: Path) -> None:
+    if not (path.exists() or path.is_symlink()):
+        return
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    else:
+        shutil.rmtree(path)
+
+
+def _replace_registry_entry(staged: Path, target: Path, *, strict_external_paths: bool) -> None:
+    backup = target.parent / f".{target.name}.backup-{uuid.uuid4().hex}"
+    had_target = target.exists() or target.is_symlink()
+    if had_target:
+        os.replace(target, backup)
+    try:
+        os.replace(staged, target)
+        check_reference_dir(target, strict_external_paths=strict_external_paths)
+    except Exception:
+        _remove_registry_entry(target)
+        if had_target and (backup.exists() or backup.is_symlink()):
+            os.replace(backup, target)
+        raise
+    if had_target:
+        _remove_registry_entry(backup)
+
+
 def register_reference(name: str, source: str, *, copy: bool = False, force: bool = False, root: Path | None = None) -> Path:
     root = (root or DEFAULT_REFERENCE_ROOT).expanduser()
     source_path = Path(source).expanduser().resolve()
@@ -195,33 +235,49 @@ def register_reference(name: str, source: str, *, copy: bool = False, force: boo
 
     name_norm = normalize_token(name)
     _validate_reference_preset_name(name_norm)
-    root.mkdir(parents=True, exist_ok=True)
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise ReferenceError(f"Could not create reference root: {root}") from exc
     root = root.resolve()
     target = root / name_norm
-    if not target.resolve(strict=False).is_relative_to(root):
-        raise UserInputError("Reference name must stay inside the pIFCmap reference registry")
 
     if target.exists() or target.is_symlink():
         if not force:
             raise ReferenceError(f"Reference preset already exists: {target}. Use --force to replace it.")
-        if target.is_symlink() or target.is_file():
-            target.unlink()
-        else:
-            shutil.rmtree(target)
 
-    if copy:
-        shutil.copytree(source_path, target, symlinks=True)
-    else:
-        target.symlink_to(source_path, target_is_directory=True)
+    staged = root / f".{name_norm}.register-{uuid.uuid4().hex}"
+    try:
+        if copy:
+            shutil.copytree(source_path, staged, symlinks=True)
+        else:
+            staged.symlink_to(source_path, target_is_directory=True)
+        _replace_registry_entry(staged, target, strict_external_paths=False)
+    except Exception:
+        _remove_registry_entry(staged)
+        raise
     return target
 
 
 def _download_file(url: str, destination: Path) -> None:
-    try:
-        with urlopen(url) as response, destination.open("wb") as handle:  # noqa: S310
-            shutil.copyfileobj(response, handle)
-    except OSError as exc:
-        raise ExternalDependencyError(f"Could not download reference asset: {url}") from exc
+    partial = destination.with_name(f"{destination.name}.part")
+    last_error: Exception | None = None
+    for _attempt in range(REFERENCE_DOWNLOAD_ATTEMPTS):
+        _remove_registry_entry(partial)
+        try:
+            with urlopen(url, timeout=REFERENCE_DOWNLOAD_TIMEOUT_SECONDS) as response, partial.open("wb") as handle:  # noqa: S310
+                shutil.copyfileobj(response, handle)
+            if partial.stat().st_size == 0:
+                raise OSError("downloaded file is empty")
+            os.replace(partial, destination)
+            return
+        except OSError as exc:
+            last_error = exc
+    _remove_registry_entry(partial)
+    raise ExternalDependencyError(
+        f"Could not download reference asset after {REFERENCE_DOWNLOAD_ATTEMPTS} attempts: {url}. "
+        f"Last error: {last_error}"
+    ) from last_error
 
 
 def download_reference_assets(download_dir: Path) -> tuple[Path, Path]:
@@ -238,34 +294,59 @@ def download_reference_assets(download_dir: Path) -> tuple[Path, Path]:
     if gh is None:
         raise ExternalDependencyError(
             "Default reference is not installed and automatic download needs GitHub CLI. "
-            f"Install 'gh' and authenticate, or run 'pifcmap ref install {DEFAULT_REFERENCE_PRESET}' "
-            f"after setting {REFERENCE_DOWNLOAD_BASE_URL_ENV} to a release asset URL."
+            f"Install 'gh' and authenticate, or set {REFERENCE_DOWNLOAD_BASE_URL_ENV} to a release asset URL. "
+            f"Browser download page: {REFERENCE_RELEASE_URL}"
         )
 
     for pattern in (DEFAULT_REFERENCE_ARCHIVE, DEFAULT_REFERENCE_CHECKSUM):
-        try:
-            subprocess.run(
-                [
-                    gh,
-                    "release",
-                    "download",
-                    DEFAULT_REFERENCE_RELEASE_TAG,
-                    "--repo",
-                    DEFAULT_REFERENCE_REPO,
-                    "--pattern",
-                    pattern,
-                    "--dir",
-                    str(download_dir),
-                    "--clobber",
-                ],
-                check=True,
-                stdin=subprocess.DEVNULL,
-            )
-        except subprocess.CalledProcessError as exc:
+        command = [
+            gh,
+            "release",
+            "download",
+            DEFAULT_REFERENCE_RELEASE_TAG,
+            "--repo",
+            DEFAULT_REFERENCE_REPO,
+            "--pattern",
+            pattern,
+            "--dir",
+            str(download_dir),
+            "--clobber",
+        ]
+        last_error = ""
+        for _attempt in range(REFERENCE_DOWNLOAD_ATTEMPTS):
+            _remove_registry_entry(download_dir / pattern)
+            try:
+                result = subprocess.run(
+                    command,
+                    check=False,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    timeout=REFERENCE_GH_TIMEOUT_SECONDS,
+                )
+            except subprocess.TimeoutExpired:
+                last_error = f"download timed out after {REFERENCE_GH_TIMEOUT_SECONDS} seconds"
+                continue
+            except OSError as exc:
+                last_error = f"could not execute GitHub CLI: {exc}"
+                continue
+            if result.returncode == 0:
+                break
+            last_error = (result.stderr or result.stdout or "").strip()
+        else:
             raise ExternalDependencyError(
-                "GitHub Release reference download failed. Confirm 'gh' is authenticated "
-                f"and has access to {DEFAULT_REFERENCE_REPO}."
-            ) from exc
+                f"GitHub Release reference download failed for {pattern} after "
+                f"{REFERENCE_DOWNLOAD_ATTEMPTS} attempts. Confirm 'gh' is authenticated, "
+                "check network/proxy settings, or download the asset in a browser. "
+                f"Release page: {REFERENCE_RELEASE_URL}. Last error: {last_error}"
+            )
+        expected_path = download_dir / pattern
+        if not expected_path.exists() or expected_path.stat().st_size == 0:
+            raise ExternalDependencyError(
+                f"GitHub Release download reported success but did not create {pattern}. "
+                f"Release page: {REFERENCE_RELEASE_URL}"
+            )
     return archive_path, checksum_path
 
 
@@ -277,7 +358,7 @@ def _read_expected_sha256(checksum_path: Path) -> str:
     raise ReferenceError(f"Could not parse SHA256 checksum file: {checksum_path}")
 
 
-def verify_sha256(path: Path, checksum_path: Path) -> None:
+def verify_sha256(path: Path, checksum_path: Path) -> str:
     expected = _read_expected_sha256(checksum_path)
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -286,6 +367,7 @@ def verify_sha256(path: Path, checksum_path: Path) -> None:
     observed = digest.hexdigest()
     if observed != expected:
         raise ReferenceError(f"Reference checksum mismatch for {path.name}: expected {expected}, observed {observed}")
+    return observed
 
 
 def _safe_extract_tar(archive_path: Path, destination: Path) -> None:
@@ -295,6 +377,8 @@ def _safe_extract_tar(archive_path: Path, destination: Path) -> None:
         for member in tar.getmembers():
             if member.issym() or member.islnk():
                 raise ReferenceError(f"Reference archive must not contain links: {member.name}")
+            if not (member.isfile() or member.isdir()):
+                raise ReferenceError(f"Reference archive contains an unsupported entry type: {member.name}")
             target = (destination / member.name).resolve()
             if not target.is_relative_to(destination_resolved):
                 raise ReferenceError(f"Unsafe path in reference archive: {member.name}")
@@ -320,11 +404,15 @@ def install_reference(name: str = DEFAULT_REFERENCE_PRESET, *, force: bool = Fal
     _validate_reference_preset_name(name_norm)
 
     root = (root or DEFAULT_REFERENCE_ROOT).expanduser()
-    root.mkdir(parents=True, exist_ok=True)
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise ReferenceError(
+            f"Could not create reference root: {root}. "
+            "Set PIFCMAP_REFERENCE_ROOT to a writable directory and rerun ref install."
+        ) from exc
     root = root.resolve()
     target = root / name_norm
-    if not target.resolve(strict=False).is_relative_to(root):
-        raise UserInputError("Reference name must stay inside the pIFCmap reference registry")
 
     if target.exists() or target.is_symlink():
         try:
@@ -334,19 +422,31 @@ def install_reference(name: str = DEFAULT_REFERENCE_PRESET, *, force: bool = Fal
         except ReferenceError:
             if not force:
                 raise ReferenceError(f"Reference preset exists but is invalid: {target}. Use --force to reinstall.")
-        if target.is_symlink() or target.is_file():
-            target.unlink()
-        else:
-            shutil.rmtree(target)
 
-    with tempfile.TemporaryDirectory(prefix="pifcmap_reference_") as tmp:
+    with tempfile.TemporaryDirectory(prefix=f".{name_norm}.install-", dir=root) as tmp:
         tmp_dir = Path(tmp)
-        archive_path, checksum_path = download_reference_assets(tmp_dir)
-        verify_sha256(archive_path, checksum_path)
+        download_dir = tmp_dir / "download"
+        archive_path, checksum_path = download_reference_assets(download_dir)
+        archive_sha256 = verify_sha256(archive_path, checksum_path)
         extract_dir = tmp_dir / "extract"
         _safe_extract_tar(archive_path, extract_dir)
         extracted_reference = _find_extracted_reference(extract_dir)
-        shutil.move(str(extracted_reference), str(target))
+        check_reference_dir(extracted_reference, strict_external_paths=True)
+        base_url = os.environ.get(REFERENCE_DOWNLOAD_BASE_URL_ENV, "").strip().rstrip("/")
+        source = base_url or f"github-release:{DEFAULT_REFERENCE_REPO}@{DEFAULT_REFERENCE_RELEASE_TAG}"
+        receipt = {
+            "schema_version": 1,
+            "reference_name": name_norm,
+            "archive_name": DEFAULT_REFERENCE_ARCHIVE,
+            "archive_sha256": archive_sha256,
+            "source": source,
+            "installed_utc": datetime.now(timezone.utc).isoformat(),
+        }
+        (extracted_reference / REFERENCE_INSTALL_RECEIPT).write_text(
+            json.dumps(receipt, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        _replace_registry_entry(extracted_reference, target, strict_external_paths=True)
     check_reference_dir(target, strict_external_paths=True)
     return target.resolve()
 

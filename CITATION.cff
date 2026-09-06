@@ -1,11 +1,11 @@
 cff-version: 1.2.0
 message: "If you use pIFCmap, please cite the associated manuscript or software release."
 title: "pIFCmap: mapping plant IDRs onto a frozen cross-species grammar atlas"
-version: "1.2.1"
-date-released: "2026-05-20"
+version: "1.2.2"
+date-released: "2026-09-07"
 authors:
   - family-names: "exbiming"
     email: "2178043959@qq.com"
-license: "MIT"
+license: "MIT AND GPL-2.0-only"
 repository-code: "https://github.com/exbiming/pifcmap"
 abstract: "pIFCmap maps plant intrinsically disordered regions onto a frozen cross-species grammar atlas and reports plant IDR Functional Classes."

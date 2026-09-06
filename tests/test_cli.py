@@ -18,12 +18,19 @@ from pifcmap.backends.run_stage09_predictor_v3 import (
     load_query_idrs_from_idr_fasta,
     resolve_reference_manifest_path,
 )
-from pifcmap.input_prep import prepare_input_fasta, read_and_validate_fasta
+from pifcmap.input_prep import prepare_input_fasta, read_and_validate_fasta, validate_output_prefix
 from pifcmap.io import load_species_alias_rows, load_species_uniprot_codes
 from pifcmap.mutate import mutate_charge_ratio_feature, mutate_patterning_feature
-from pifcmap.predict import build_backend_plan, resolve_cluster_scope_args, resolve_mode_args
-from pifcmap.reference import UserInputError, check_reference_dir, download_reference_assets, install_reference, normalize_selected_species, register_reference, resolve_reference
-from pifcmap.report import build_user_facing_outputs
+from pifcmap.predict import (
+    build_backend_plan,
+    resolve_cluster_scope_args,
+    resolve_mode_args,
+    scientific_parameter_provenance,
+    warn_nondefault_scientific_parameters,
+)
+from pifcmap.provenance import REFERENCE_INSTALL_RECEIPT, reference_provenance
+from pifcmap.reference import ExternalDependencyError, ReferenceError, UserInputError, check_reference_dir, download_reference_assets, install_reference, normalize_selected_species, register_reference, resolve_reference
+from pifcmap.report import best_ranked_cluster_hit, build_user_facing_outputs
 
 
 def test_predict_parser_accepts_mode():
@@ -139,6 +146,14 @@ def test_version_long_option_works(capsys):
     assert main(["--version"]) == 0
     captured = capsys.readouterr()
     assert "pIFCmap" in captured.out
+
+
+def test_version_reports_dependency_check_failure(monkeypatch, capsys):
+    monkeypatch.setattr("pifcmap.cli.check_runtime_dependencies", lambda: ["missing dependency"])
+    assert main(["--version"]) == 1
+    captured = capsys.readouterr()
+    assert "Runtime dependency check failed" in captured.err
+    assert "missing dependency" in captured.err
 
 
 def test_cli_version_does_not_import_mutation_backend():
@@ -316,6 +331,85 @@ def test_validate_fasta_rejects_stop_codon_before_prediction(tmp_path):
         read_and_validate_fasta(input_fasta)
 
 
+def test_validate_fasta_rejects_duplicate_record_ids(tmp_path):
+    input_fasta = tmp_path / "duplicate.fa"
+    input_fasta.write_text(">same first\nACDEFG\n>same second\nHIKLMN\n")
+    with pytest.raises(UserInputError, match="duplicate record identifier.*same"):
+        read_and_validate_fasta(input_fasta)
+
+
+@pytest.mark.parametrize("bad_prefix", ["../escape", "nested/name", ".hidden", "white space", ""])
+def test_output_prefix_must_be_a_safe_filename_component(bad_prefix):
+    with pytest.raises(UserInputError, match="single safe filename component"):
+        validate_output_prefix(bad_prefix)
+
+
+def test_output_prefix_accepts_release_safe_characters():
+    assert validate_output_prefix("stage25.global-v1") == "stage25.global-v1"
+
+
+@pytest.mark.parametrize("reserved_prefix", ["stage09", "stage09_user", "per_query"])
+def test_output_prefix_rejects_internal_output_collisions(reserved_prefix):
+    with pytest.raises(UserInputError, match="reserved"):
+        validate_output_prefix(reserved_prefix)
+
+
+def test_failed_validly_named_rerun_clears_stale_prediction_outputs(tmp_path):
+    output_dir = tmp_path / "output"
+    output_dir.mkdir()
+    for name in [
+        "stage09_user_summary.tsv",
+        "run_metadata.json",
+        "safe_summary.tsv",
+        "safe_pifc_calls.tsv",
+        "pifcmap_input/validated_input.fasta",
+    ]:
+        path = output_dir / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("stale\n")
+    duplicate_fasta = tmp_path / "duplicate.fa"
+    duplicate_fasta.write_text(">same\nACDEFG\n>same\nHIKLMN\n")
+
+    code = main(
+        [
+            "-i",
+            str(duplicate_fasta),
+            "-m",
+            "idr",
+            "-o",
+            str(output_dir),
+            "--prefix",
+            "safe",
+        ]
+    )
+
+    assert code == 2
+    assert not (output_dir / "stage09_user_summary.tsv").exists()
+    assert not (output_dir / "run_metadata.json").exists()
+    assert not (output_dir / "safe_summary.tsv").exists()
+    assert not (output_dir / "safe_pifc_calls.tsv").exists()
+    assert not (output_dir / "pifcmap_input" / "validated_input.fasta").exists()
+
+
+def test_nondefault_scientific_parameters_are_warned_and_recorded(capsys):
+    args = SimpleNamespace(num_scrambles=10, pifc_cutoff=0.7)
+    warn_nondefault_scientific_parameters(args)
+    captured = capsys.readouterr()
+    assert "--num-scrambles=10" in captured.err
+    assert "--pifc-cutoff=0.7" in captured.err
+    provenance = scientific_parameter_provenance(args)
+    assert provenance["all_scientific_defaults"] is False
+    assert provenance["num_scrambles_default"] == 100000
+    assert provenance["pifc_cutoff_default"] == 0.85
+
+
+def test_validated_scientific_defaults_do_not_warn(capsys):
+    args = SimpleNamespace(num_scrambles=100000, pifc_cutoff=0.85)
+    warn_nondefault_scientific_parameters(args)
+    assert capsys.readouterr().err == ""
+    assert scientific_parameter_provenance(args)["all_scientific_defaults"] is True
+
+
 def _make_fake_reference(path):
     path.mkdir(parents=True)
     for name in [
@@ -375,7 +469,7 @@ def test_default_reference_auto_install_uses_installer(monkeypatch, tmp_path):
 
 def test_ref_install_command_calls_installer(monkeypatch, tmp_path, capsys):
     installed = tmp_path / "refs" / "plant17_v2026.04.23"
-    installed.mkdir(parents=True)
+    _make_fake_reference(installed)
 
     def fake_install(name, *, force=False):
         assert name == "plant17_v2026.04.23"
@@ -385,7 +479,8 @@ def test_ref_install_command_calls_installer(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr("pifcmap.cli.install_reference", fake_install)
     assert main(["ref", "install", "plant17_v2026.04.23", "--force"]) == 0
     captured = capsys.readouterr()
-    assert f"installed\tplant17_v2026.04.23\t{installed}" in captured.out
+    assert "reference\tstatus\tpath\tmanifest_species_n\tcalibration_raw_file_n" in captured.out
+    assert f"plant17_v2026.04.23\tok\t{installed.resolve()}\t1\t1" in captured.out
 
 
 def test_install_reference_from_configured_asset_url(monkeypatch, tmp_path):
@@ -404,6 +499,61 @@ def test_install_reference_from_configured_asset_url(monkeypatch, tmp_path):
 
     assert target == (tmp_path / "refs" / "plant17_v2026.04.23").resolve()
     assert check_reference_dir(target)["manifest_species_n"] == 1
+    identity = reference_provenance(target)
+    assert identity["reference_archive_sha256"] == digest
+    assert (target / REFERENCE_INSTALL_RECEIPT).is_file()
+
+
+def test_reference_check_rejects_empty_manifest(tmp_path):
+    reference = tmp_path / "reference"
+    _make_fake_reference(reference)
+    (reference / "stage09_reference_manifest.tsv").write_text(
+        "species\tcentroid_path\tprior_path\tstage6_assignment_path\tstage6_mapping_qc_path\tstage6_cluster_summary_path\tstage7_dir\n"
+    )
+    with pytest.raises(ReferenceError, match="contains no species rows"):
+        check_reference_dir(reference)
+
+
+def test_force_install_preserves_existing_reference_when_download_fails(monkeypatch, tmp_path):
+    target = tmp_path / "refs" / "plant17_v2026.04.23"
+    _make_fake_reference(target)
+    marker = target / "old_reference_marker.txt"
+    marker.write_text("keep me\n")
+
+    def fail_download(_download_dir):
+        raise ExternalDependencyError("simulated download failure")
+
+    monkeypatch.setattr("pifcmap.reference.download_reference_assets", fail_download)
+    with pytest.raises(ExternalDependencyError, match="simulated download failure"):
+        install_reference("plant17_v2026.04.23", force=True, root=tmp_path / "refs")
+
+    assert marker.read_text() == "keep me\n"
+    assert check_reference_dir(target)["manifest_species_n"] == 1
+
+
+def test_force_install_can_replace_external_registry_symlink(monkeypatch, tmp_path):
+    source = tmp_path / "external_reference"
+    _make_fake_reference(source)
+    root = tmp_path / "refs"
+    target = register_reference("plant17_v2026.04.23", str(source), root=root)
+    assert target.is_symlink()
+
+    asset_source = tmp_path / "asset_source" / "pifcmap-reference-plant17-v2026.04.23"
+    _make_fake_reference(asset_source)
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    archive = assets / DEFAULT_REFERENCE_ARCHIVE
+    with tarfile.open(archive, "w:gz") as tar:
+        tar.add(asset_source, arcname=asset_source.name)
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    (assets / DEFAULT_REFERENCE_CHECKSUM).write_text(f"{digest}  {DEFAULT_REFERENCE_ARCHIVE}\n")
+    monkeypatch.setenv("PIFCMAP_REFERENCE_DOWNLOAD_BASE_URL", assets.as_uri())
+
+    installed = install_reference("plant17_v2026.04.23", force=True, root=root)
+
+    assert installed == target.resolve()
+    assert not target.is_symlink()
+    assert (target / REFERENCE_INSTALL_RECEIPT).is_file()
 
 
 def test_download_reference_assets_uses_reference_assets_release(monkeypatch, tmp_path):
@@ -456,8 +606,8 @@ def test_report_rebuilds_summary_after_cluster_topk(tmp_path):
                 "prediction_rank": 1,
                 "species": "arath",
                 "nearest_cluster_label": "Cluster_1",
-                "confidence_score": 0.9,
-                "confidence_label": "high",
+                "confidence_score": 0.4,
+                "confidence_label": "low",
                 "margin_d_min": 2.0,
                 "distance": 1.0,
                 "ood_status": "in_distribution",
@@ -468,7 +618,7 @@ def test_report_rebuilds_summary_after_cluster_topk(tmp_path):
                 "prediction_rank": 2,
                 "species": "osat_jap",
                 "nearest_cluster_label": "Cluster_2",
-                "confidence_score": 0.8,
+                "confidence_score": 0.99,
                 "confidence_label": "high",
                 "margin_d_min": 1.8,
                 "distance": 1.2,
@@ -498,9 +648,72 @@ def test_report_rebuilds_summary_after_cluster_topk(tmp_path):
     cluster_df = pd.read_csv(tmp_path / "pifcmap_cluster_predictions.tsv", sep="\t")
     summary_df = pd.read_csv(tmp_path / "pifcmap_summary.tsv", sep="\t")
     assert cluster_df["nearest_cluster_label"].tolist() == ["Cluster_1"]
-    assert summary_df.loc[0, "cluster_top_hits"] == "arath|Cluster_1:high/0.9"
+    assert summary_df.loc[0, "cluster_top_hits"] == "arath|Cluster_1:low/0.4"
     assert summary_df.loc[0, "best_cluster_label"] == "Cluster_1"
-    assert float(summary_df.loc[0, "best_cluster_confidence_score"]) == 0.9
+    assert float(summary_df.loc[0, "best_cluster_confidence_score"]) == 0.4
+
+
+def test_selected_scope_best_cluster_uses_frozen_cross_species_ranking():
+    cluster_df = pd.DataFrame(
+        [
+            {
+                "query_id": "q1",
+                "prediction_rank": 1,
+                "species": "arath",
+                "nearest_cluster_label": "Cluster_1",
+                "cluster_function_rerank_score": 0.2,
+                "cluster_support_probability": 0.9,
+                "confidence_score": 0.9,
+                "raw_combined_confidence": 0.1,
+                "margin_d_min": 2.0,
+                "distance": 1.0,
+                "ood_status": "in_distribution",
+            },
+            {
+                "query_id": "q1",
+                "prediction_rank": 1,
+                "species": "osat_jap",
+                "nearest_cluster_label": "Cluster_2",
+                "cluster_function_rerank_score": 0.8,
+                "cluster_support_probability": 0.6,
+                "confidence_score": 0.6,
+                "raw_combined_confidence": 0.8,
+                "margin_d_min": 1.0,
+                "distance": 2.0,
+                "ood_status": "in_distribution",
+            },
+        ]
+    )
+
+    best = best_ranked_cluster_hit(cluster_df, "selected_species")
+
+    assert best["species"] == "osat_jap"
+    assert best["nearest_cluster_label"] == "Cluster_2"
+
+
+def test_selected_scope_best_cluster_handles_minimal_public_columns():
+    cluster_df = pd.DataFrame(
+        [
+            {
+                "query_id": "q1",
+                "species": "arath",
+                "nearest_cluster_label": "Cluster_1",
+                "margin_d_min": 2.0,
+                "distance": 1.0,
+            },
+            {
+                "query_id": "q1",
+                "species": "osat_jap",
+                "nearest_cluster_label": "Cluster_2",
+                "margin_d_min": 1.0,
+                "distance": 2.0,
+            },
+        ]
+    )
+
+    best = best_ranked_cluster_hit(cluster_df, "selected_species")
+
+    assert best["species"] == "arath"
 
 
 def test_report_removes_stale_public_outputs_when_backend_has_no_prediction_tables(tmp_path):
@@ -531,9 +744,13 @@ def test_clear_backend_prediction_outputs_removes_stale_backend_tables(tmp_path)
         "stage09_user_summary.tsv",
         "per_query_pifc_candidates.tsv",
         "per_query_pifc_calls.tsv",
+        "run_metadata.json",
+        "derived_idrs/derived_idrs_clean.tsv",
     ]
     for name in stale_names:
-        (tmp_path / name).write_text("stale\n")
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("stale\n")
 
     clear_backend_prediction_outputs(tmp_path)
 

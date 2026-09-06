@@ -17,6 +17,9 @@ from scipy.spatial.distance import cdist
 from scipy.stats import gmean
 
 from pifcmap.backends.stage09_reference_utils import DEFAULT_PROJECT_ROOT
+from pifcmap.config import DEFAULT_NUM_SCRAMBLES, DEFAULT_PIFC_CUTOFF
+from pifcmap.outputs import clear_backend_outputs
+from pifcmap.report import best_ranked_cluster_hit
 
 TOP_K_PER_SPECIES = 3
 TOP_K_GLOBAL = 3
@@ -92,26 +95,8 @@ FUNCTION_SOURCES = {
     "GO_CC": ("go_cc_enrichment_all_clusters.tsv", "go_cc_terms", "go_cc_term_n"),
     "KEGG": ("kegg_enrichment_all_clusters.tsv", "kegg_terms", "kegg_term_n"),
 }
-STALE_PREDICTION_OUTPUTS = [
-    "stage09_user_cluster_predictions.tsv",
-    "stage09_user_summary.tsv",
-    "per_query_pifc_candidates.tsv",
-    "per_query_pifc_calls.tsv",
-    "per_species_top3_clusters.tsv",
-    "per_species_nearest_clusters.tsv",
-    "per_query_summary.tsv",
-    "per_all_reference_clusters.tsv.gz",
-    "per_species_query_90d.tsv.gz",
-    "reference_cluster_function_lookup.tsv",
-    "stage09_cluster_scope_species.tsv",
-]
-
-
 def clear_backend_prediction_outputs(output_dir: Path) -> None:
-    for name in STALE_PREDICTION_OUTPUTS:
-        path = output_dir / name
-        if path.exists() or path.is_symlink():
-            path.unlink()
+    clear_backend_outputs(output_dir)
 
 
 def parse_args() -> argparse.Namespace:
@@ -121,9 +106,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--reference-dir", required=True)
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--project-root", default=str(DEFAULT_PROJECT_ROOT))
-    parser.add_argument("--num-scrambles", type=int, default=100000)
+    parser.add_argument("--num-scrambles", type=int, default=DEFAULT_NUM_SCRAMBLES)
     parser.add_argument("--threads", type=int, default=8)
-    parser.add_argument("--pifc-cutoff", type=float, default=0.85)
+    parser.add_argument("--pifc-cutoff", type=float, default=DEFAULT_PIFC_CUTOFF)
     parser.add_argument(
         "--pool-chunksize",
         type=int,
@@ -839,10 +824,7 @@ def build_user_summary(
             f"{row.species}|{row.nearest_cluster_label}:{row.confidence_label}/{row.confidence_score}"
             for row in ordered.itertuples(index=False)
         ]
-        best_row = ordered.sort_values(
-            ["confidence_score", "margin_d_min", "distance", "species", "nearest_cluster_label"],
-            ascending=[False, False, True, True, True],
-        ).iloc[0]
+        best_row = best_ranked_cluster_hit(ordered, cluster_scope)
         call = call_lookup.get(str(query_id))
         candidate = candidate_lookup.get(str(query_id))
         pifc_source = call if call is not None else candidate
@@ -1674,6 +1656,7 @@ def main() -> None:
     selected_cluster_species = resolve_cluster_scope_species(args, reference_manifest)
     cluster_function_lookup = load_cluster_function_lookup(reference_manifest, reference_dir)
     pifc_function_lookup = load_pifc_function_lookup(reference_dir, project_root)
+    clear_backend_prediction_outputs(output_dir)
 
     bad_residues = runtime_state["BAD_RESIDUES"]
 

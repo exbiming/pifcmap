@@ -7,6 +7,7 @@ from pathlib import Path
 import pandas as pd
 
 from .config import DEFAULT_OUTPUT_PREFIX
+from .outputs import clear_public_outputs
 
 
 def _cluster_score_column(df: pd.DataFrame) -> str | None:
@@ -14,22 +15,6 @@ def _cluster_score_column(df: pd.DataFrame) -> str | None:
         if col in df.columns:
             return col
     return None
-
-
-def _remove_if_exists(path: Path) -> None:
-    if path.exists() or path.is_symlink():
-        path.unlink()
-
-
-def _clear_public_outputs(output_dir: Path, prefix: str) -> None:
-    for name in [
-        f"{prefix}_cluster_predictions.tsv",
-        f"{prefix}_summary.tsv",
-        f"{prefix}_pifc_candidates.tsv",
-        f"{prefix}_pifc_calls.tsv",
-        f"{prefix}_run_metadata.json",
-    ]:
-        _remove_if_exists(output_dir / name)
 
 
 def _ordered_cluster_hits(cluster_df: pd.DataFrame) -> dict[str, list[dict[str, object]]]:
@@ -41,20 +26,53 @@ def _ordered_cluster_hits(cluster_df: pd.DataFrame) -> dict[str, list[dict[str, 
     }
 
 
-def _best_cluster_hit(hits: list[dict[str, object]]) -> dict[str, object]:
-    def sort_key(hit: dict[str, object]) -> tuple[float, float, float, str, str]:
-        confidence = pd.to_numeric(hit.get("confidence_score", 0), errors="coerce")
-        margin = pd.to_numeric(hit.get("margin_d_min", 0), errors="coerce")
-        distance = pd.to_numeric(hit.get("distance", float("inf")), errors="coerce")
-        return (
-            float(confidence) if pd.notna(confidence) else 0.0,
-            float(margin) if pd.notna(margin) else 0.0,
-            -(float(distance) if pd.notna(distance) else float("inf")),
-            str(hit.get("species", "")),
-            str(hit.get("nearest_cluster_label", "")),
-        )
+def best_ranked_cluster_hit(cluster_df: pd.DataFrame, cluster_scope: str) -> pd.Series:
+    if cluster_df.empty:
+        raise ValueError("Cannot select a best cluster from an empty table")
+    if cluster_scope == "global" and "prediction_rank" in cluster_df.columns:
+        return cluster_df.sort_values(
+            ["prediction_rank", "species", "nearest_cluster_label"],
+            ascending=[True, True, True],
+        ).iloc[0]
 
-    return max(hits, key=sort_key)
+    ranked = cluster_df.copy()
+    status = (
+        ranked["ood_status"]
+        if "ood_status" in ranked.columns
+        else pd.Series("", index=ranked.index, dtype=object)
+    )
+    status = status.fillna("").astype(str)
+    ranked["_ood_sort"] = status.eq("out_of_distribution").astype(int)
+    ranked["_edge_sort"] = status.eq("edge_of_support").astype(int)
+    numeric_columns = {
+        "_function_rerank_sort": "cluster_function_rerank_score",
+        "_cluster_support_sort": "cluster_support_probability",
+        "_confidence_sort": "raw_combined_confidence",
+        "_dmin_sort": "margin_d_min",
+        "_distance_sort": "distance",
+    }
+    for sort_col, source_col in numeric_columns.items():
+        source = ranked[source_col] if source_col in ranked.columns else pd.Series(float("nan"), index=ranked.index)
+        ranked[sort_col] = pd.to_numeric(source, errors="coerce")
+    return ranked.sort_values(
+        [
+            "_ood_sort",
+            "_edge_sort",
+            "_function_rerank_sort",
+            "_cluster_support_sort",
+            "_confidence_sort",
+            "_dmin_sort",
+            "_distance_sort",
+            "species",
+            "nearest_cluster_label",
+        ],
+        ascending=[True, True, False, False, False, False, True, True, True],
+        na_position="last",
+    ).iloc[0]
+
+
+def _best_cluster_hit(hits: list[dict[str, object]], cluster_scope: str) -> dict[str, object]:
+    return best_ranked_cluster_hit(pd.DataFrame(hits), cluster_scope).to_dict()
 
 
 def _prepare_summary_cluster_columns(summary_df: pd.DataFrame) -> pd.DataFrame:
@@ -85,7 +103,7 @@ def build_user_facing_outputs(
 ) -> None:
     import pandas as pd
 
-    _clear_public_outputs(output_dir, prefix)
+    clear_public_outputs(output_dir, prefix)
 
     cluster_path = output_dir / "stage09_user_cluster_predictions.tsv"
     user_summary_path = output_dir / "stage09_user_summary.tsv"
@@ -132,7 +150,7 @@ def build_user_facing_outputs(
                         if col in summary_df.columns:
                             summary_df.at[idx, col] = ""
                     continue
-                best = _best_cluster_hit(hits)
+                best = _best_cluster_hit(hits, cluster_scope)
                 top_strings = [
                     f"{hit.get('species', '')}|{hit.get('nearest_cluster_label', '')}:{hit.get('confidence_label', '')}/{hit.get('confidence_score', '')}"
                     for hit in hits

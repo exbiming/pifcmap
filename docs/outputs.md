@@ -5,7 +5,7 @@
 ## Main User-Facing Files
 
 - `<prefix>_summary.tsv`: one row per query IDR; best cluster hit, pIFC call, top pIFC candidate, and concise function summaries.
-- `<prefix>_cluster_predictions.tsv`: displayed top 3 reference cluster/function hits after optional `-c/--min-cluster-score` filtering.
+- `<prefix>_cluster_predictions.tsv`: displayed reference cluster/function hits after optional `-c/--min-cluster-score` filtering.
 - `<prefix>_pifc_candidates.tsv`: pIFC candidate scores for each query.
 - `<prefix>_pifc_calls.tsv`: formal pIFC calls after the `-p/--pifc-cutoff` threshold.
 - `<prefix>_run_metadata.json`: pIFCmap version, reference path, mode, threshold, thread count, and run options.
@@ -16,11 +16,12 @@ Cluster/function output answers: which frozen reference clusters are closest to 
 
 Important behavior:
 
-- Public output always displays the top 3 cluster/function hits.
+- Global output displays up to three cluster/function hits per query.
+- Selected-species output displays up to three hits per query for each selected species, so selecting two species can yield up to six rows per query.
 - `-c/--min-cluster-score` filters displayed cluster hits only.
 - `<prefix>_summary.tsv` is rebuilt after these filters so summary cluster fields match `<prefix>_cluster_predictions.tsv`.
 - By default, cluster/function output uses all reference species.
-- `-s/--selected-species` reports cluster/function hits within the chosen reference species.
+- `-s/--selected-species` reports cluster/function hits within each chosen reference species.
 
 ## pIFC Output
 
@@ -53,7 +54,7 @@ Important behavior:
 
 ## Input Validation
 
-FASTA input is validated before prediction. If any record is malformed or contains unsupported residues, pIFCmap stops the run and reports the failing line/record. A normalized copy of valid input is written under:
+FASTA input is validated before prediction. Record identifiers must be unique. If any record is malformed, duplicated, or contains unsupported residues, pIFCmap stops the run and reports the failing line/record. A normalized copy of valid input is written under:
 
 ```text
 <output_path>/pifcmap_input/validated_input.fasta
@@ -70,3 +71,5 @@ For IDR mode, the backend also records any unexpectedly rejected IDR records und
 ## Audit Files
 
 The output directory may also contain backend audit files such as `per_species_top3_clusters.tsv` or `per_query_summary.tsv`. These are useful for debugging and manuscript traceability, but the `<prefix>_*` files are the stable user-facing outputs.
+
+When an output directory and prefix are reused, pIFCmap removes its known files from the previous run before processing the new input. This prevents a failed rerun from leaving old prediction files that appear current; unrelated user files are not removed.

@@ -14,8 +14,15 @@ import numpy as np
 import pandas as pd
 
 from .config import DEFAULT_OUTPUT_PREFIX
-from .input_prep import prepare_input_fasta, write_fasta
-from .predict import resolve_cluster_scope_args, resolve_mode_args
+from .input_prep import prepare_input_fasta, validate_output_prefix, write_fasta
+from .outputs import clear_mutation_outputs
+from .predict import (
+    resolve_cluster_scope_args,
+    resolve_mode_args,
+    scientific_parameter_provenance,
+    warn_nondefault_scientific_parameters,
+)
+from .provenance import reference_provenance, runtime_provenance
 from .reference import ExternalDependencyError, UserInputError, resolve_reference, validate_reference_dir
 from .version import __version__
 from .backends.nardini90_core import (
@@ -687,18 +694,32 @@ def run_mutation(args) -> int:
     _validate_mutation_args(args)
     mode = resolve_mode_args(args)
     public_scope, backend_scope, selected_species = resolve_cluster_scope_args(getattr(args, "selected_species", ""))
+    prefix = validate_output_prefix(getattr(args, "prefix", "") or DEFAULT_OUTPUT_PREFIX)
     output_dir = Path(getattr(args, "outdir", "") or ".").expanduser().resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
+    clear_mutation_outputs(output_dir, prefix)
+
+    internal_dir = output_dir / "_pifcmap_internal"
+    if internal_dir.is_symlink() or (internal_dir.exists() and not internal_dir.is_dir()):
+        raise UserInputError(f"Reserved mutation work path is not a directory: {internal_dir}")
+    if internal_dir.exists():
+        shutil.rmtree(internal_dir)
+
     prepared_input = prepare_input_fasta(str(args.input_mutation), output_dir)
     reference_dir = resolve_reference(args.reference, auto_install_default=True)
     validate_reference_dir(reference_dir)
+    warn_nondefault_scientific_parameters(args)
+    input_provenance = {
+        "source_sha256": prepared_input.source_sha256,
+        "validated_fasta_sha256": prepared_input.validated_fasta_sha256,
+    }
+    reference_identity = reference_provenance(reference_dir)
+    runtime_identity = runtime_provenance()
+    parameter_identity = scientific_parameter_provenance(args)
 
-    internal_dir = output_dir / "_pifcmap_internal"
     wt_output_dir = internal_dir / "wt"
     mutant_output_dir = internal_dir / "mutants"
     for path in [wt_output_dir, mutant_output_dir]:
-        if path.exists():
-            shutil.rmtree(path)
         path.mkdir(parents=True, exist_ok=True)
 
     _run_backend(
@@ -716,7 +737,6 @@ def run_mutation(args) -> int:
 
     clean_df = _read_clean_idrs(wt_output_dir, mode)
     wt_vectors = _read_vectors(wt_output_dir / "per_species_query_90d.tsv.gz")
-    prefix = args.prefix or DEFAULT_OUTPUT_PREFIX
     wt_summary_path = output_dir / f"{prefix}_mutation_wt_summary.tsv"
     report_path = output_dir / f"{prefix}_mutation_report.tsv"
     fasta_path = output_dir / f"{prefix}_mutants.fasta"
@@ -784,8 +804,15 @@ def run_mutation(args) -> int:
             "requested_mutants_per_idr": int(args.mutants),
             "generated_mutant_n": 0,
             "reference_dir": str(reference_dir),
+            "pifc_cutoff": float(args.pifc_cutoff),
+            "threads": int(args.threads),
+            "num_scrambles": int(args.num_scrambles),
             "cluster_scope_public": public_scope,
             "selected_species": selected_species,
+            "input_provenance": input_provenance,
+            "reference_provenance": reference_identity,
+            "runtime_provenance": runtime_identity,
+            "scientific_parameter_provenance": parameter_identity,
             "mutation_algorithm_version": MUTATION_ALGORITHM_VERSION,
             "max_block": MAX_BLOCK,
             "charge_intensities": [int(value * 100) for value in CHARGE_INTENSITIES],
@@ -831,6 +858,10 @@ def run_mutation(args) -> int:
         "num_scrambles": int(args.num_scrambles),
         "cluster_scope_public": public_scope,
         "selected_species": selected_species,
+        "input_provenance": input_provenance,
+        "reference_provenance": reference_identity,
+        "runtime_provenance": runtime_identity,
+        "scientific_parameter_provenance": parameter_identity,
         "mutation_algorithm_version": MUTATION_ALGORITHM_VERSION,
         "mutation_rules": {
             "patterning": "Colab-derived blocky_to_mixed / mixed_to_blocky grammar rearrangement; composition preserving.",

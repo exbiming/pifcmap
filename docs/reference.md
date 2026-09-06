@@ -2,7 +2,7 @@
 
 pIFCmap keeps software code and reference bundles separate so that both versions are explicit.
 
-Reference bundles are downloaded from the dedicated GitHub Release `reference-assets`, not from software version tags such as `v1.2.1`. This keeps software versions and reference data versions independent.
+Reference bundles are downloaded from the dedicated GitHub Release `reference-assets`, not from software version tags such as `v1.2.2`. This keeps software versions and reference data versions independent.
 
 ## Current Reference
 
@@ -27,7 +27,9 @@ The same installation is triggered automatically when you run prediction without
 pifcmap -i proteins.fa -o output_path
 ```
 
-For the private pre-release, `gh` must be installed, authenticated, and authorized for `exbiming/pifcmap`.
+While the repository is private, `gh` must be installed, authenticated, and authorized for `exbiming/pifcmap`.
+
+`ref install` downloads into a staging directory, verifies the archive checksum and extracted reference, and only then replaces an existing preset. A failed forced reinstall preserves the previous reference. Successful installs include a local receipt containing the released archive SHA256. The success message includes the installed path, manifest species count, and calibration file count.
 
 By default, the reference is installed under:
 
@@ -55,6 +57,8 @@ pifcmap ref check plant17_v2026.04.23
 ```
 
 `ref check` validates required files, manifest columns, calibration files, and paths recorded in the reference manifest.
+
+This is optional after `ref install`, because installation already runs the same strict reference validation before reporting success.
 
 You can also check an unregistered reference directory directly:
 
