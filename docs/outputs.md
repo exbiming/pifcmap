@@ -1,6 +1,6 @@
 # Outputs
 
-`pifcmap` writes backend audit files and user-facing files. Most users should start with the user-facing files, which use the selected prefix. The default prefix is `pifcmap`.
+Start with the files listed below. Their default prefix is `pifcmap`; use `--prefix` to change it.
 
 ## Main User-Facing Files
 
@@ -33,6 +33,7 @@ Important behavior:
 - `-s/--selected-species` does not change pIFC prediction.
 - `-p/--pifc-cutoff` controls formal pIFC calls. The default is `0.85`.
 - Candidates can exist even when there is no formal call.
+- A calls table with headers and no result rows means no candidate met the formal assignment criteria. It does not mean the input has no functional neighbors.
 
 ## Mutation Output
 
@@ -43,7 +44,7 @@ Main mutation files:
 - `<prefix>_mutation_report.tsv`: one row per mutant, sorted by predicted effect. The first rows are the highest-priority candidates.
 - `<prefix>_mutants.fasta`: mutated IDR sequences in the same order as the report.
 - `<prefix>_mutation_wt_summary.tsv`: WT IDR prediction summary before mutation.
-- `<prefix>_mutation_run_metadata.json`: mutation rules, hidden defaults, reference, and command metadata.
+- `<prefix>_mutation_run_metadata.json`: mutation rules, reference, and run settings.
 
 Important behavior:
 
@@ -68,8 +69,8 @@ If `-i` is a raw single sequence instead of a file path, pIFCmap writes:
 
 For IDR mode, the backend also records any unexpectedly rejected IDR records under `<output_path>/input_idrs/input_idrs_rejected_bad_residue.tsv`.
 
-## Audit Files
+## Diagnostic files
 
-The output directory may also contain backend audit files such as `per_species_top3_clusters.tsv` or `per_query_summary.tsv`. These are useful for debugging and manuscript traceability, but the `<prefix>_*` files are the stable user-facing outputs.
+The output directory can also contain diagnostic tables, such as `per_species_top3_clusters.tsv`. Use the prefixed files for downstream analysis.
 
 When an output directory and prefix are reused, pIFCmap removes its known files from the previous run before processing the new input. This prevents a failed rerun from leaving old prediction files that appear current; unrelated user files are not removed.

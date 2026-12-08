@@ -9,3 +9,9 @@ dist/
 .eggs/
 .mypy_cache/
 .ruff_cache/
+/cache/
+/results/
+/output_path/
+/idr_results/
+/protein_results/
+/mutation_out/

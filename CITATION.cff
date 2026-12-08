@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use pIFCmap, please cite the associated manuscript or software release."
+message: "If you use pIFCmap, please cite this versioned software release."
 title: "pIFCmap: mapping plant IDRs onto a frozen cross-species grammar atlas"
 version: "1.2.2"
 date-released: "2026-09-07"

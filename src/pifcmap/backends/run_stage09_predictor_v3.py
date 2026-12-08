@@ -16,7 +16,6 @@ import pandas as pd
 from scipy.spatial.distance import cdist
 from scipy.stats import gmean
 
-from pifcmap.backends.stage09_reference_utils import DEFAULT_PROJECT_ROOT
 from pifcmap.config import DEFAULT_NUM_SCRAMBLES, DEFAULT_PIFC_CUTOFF
 from pifcmap.outputs import clear_backend_outputs
 from pifcmap.report import best_ranked_cluster_hit
@@ -100,12 +99,11 @@ def clear_backend_prediction_outputs(output_dir: Path) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Stage09 predictor v3 for plant IDR grammar atlas.")
+    parser = argparse.ArgumentParser(description="pIFCmap prediction engine for plant IDRs.")
     parser.add_argument("--input-fasta", required=True)
     parser.add_argument("--idr-input", required=True, choices=["Y", "N"], help="Y = input is IDR FASTA; N = full-length proteins")
     parser.add_argument("--reference-dir", required=True)
     parser.add_argument("--output-dir", required=True)
-    parser.add_argument("--project-root", default=str(DEFAULT_PROJECT_ROOT))
     parser.add_argument("--num-scrambles", type=int, default=DEFAULT_NUM_SCRAMBLES)
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--pifc-cutoff", type=float, default=DEFAULT_PIFC_CUTOFF)
@@ -174,8 +172,7 @@ def write_fasta(path: Path, rows: list[tuple[str, str]]) -> None:
             handle.write(f">{seq_id}\n{seq}\n")
 
 
-def load_nardini_core(project_root: Path):
-    del project_root
+def load_nardini_core():
     from pifcmap.backends.nardini90_core import (
         ALL_FEATURES,
         BAD_RESIDUES,
@@ -202,10 +199,8 @@ def load_nardini_core(project_root: Path):
 def run_mobidb_and_parse(
     input_fasta: Path,
     output_dir: Path,
-    project_root: Path,
     mobidb_threads: int,
 ) -> tuple[pd.DataFrame, Path]:
-    del project_root
     work_dir = output_dir / "derived_idrs"
     work_dir.mkdir(parents=True, exist_ok=True)
     normalized_input_fasta = work_dir / "query_input_upper.fasta"
@@ -364,7 +359,7 @@ def validate_unique_query_ids(df: pd.DataFrame, id_col: str, *, context: str) ->
     examples = sorted(duplicated.unique().tolist())[:10]
     raise ValueError(
         f"Duplicate query IDs detected in {context}: {examples}. "
-        "Stage09 requires unique query IDs to avoid result-table collisions."
+        "pIFCmap requires a unique identifier for each query."
     )
 
 
@@ -527,19 +522,9 @@ def load_cluster_function_lookup(
     return lookup
 
 
-def load_pifc_function_lookup(reference_dir: Path, project_root: Path) -> dict[str, dict[str, object]]:
-    candidates = [
-        reference_dir / "pifc_function_summary.tsv",
-        project_root
-        / "result"
-        / "species"
-        / "stage8_pan"
-        / "graph_community"
-        / "pifc_evidence_2026-04-21_keggbase_ties_v1"
-        / "pifc_function_summary.tsv",
-    ]
-    summary_path = next((path for path in candidates if path.exists()), None)
-    if summary_path is None:
+def load_pifc_function_lookup(reference_dir: Path) -> dict[str, dict[str, object]]:
+    summary_path = reference_dir / "pifc_function_summary.tsv"
+    if not summary_path.is_file():
         return {}
     df = pd.read_csv(summary_path, sep="\t")
     lookup: dict[str, dict[str, object]] = {}
@@ -922,7 +907,7 @@ def load_pifc_logistic_model(reference_dir: Path) -> dict[str, dict[str, object]
     if not model_path.exists():
         raise FileNotFoundError(
             f"Missing required pIFC Logistic model artifact: {model_path}. "
-            "Rebuild or sync the stage09 reference bundle before running predictor v3."
+            "Install the Plant17 reference again or select a complete reference bundle."
         )
     model_df = pd.read_csv(model_path, sep="\t")
     required_columns = {
@@ -1090,8 +1075,8 @@ def load_species_cache(
     return cache
 
 
-def build_runtime_state(project_root: Path, reference_dir: Path) -> dict[str, object]:
-    core = load_nardini_core(project_root)
+def build_runtime_state(reference_dir: Path) -> dict[str, object]:
+    core = load_nardini_core()
     all_features = core["ALL_FEATURES"]
     compositional_features = core["COMPOSITIONAL_FEATURES"]
     manifest_df, calibration_lookup, pifc_map, family_lookup, pifc_logistic_model, pifc_acceptance_model = load_reference(reference_dir)
@@ -1106,7 +1091,6 @@ def build_runtime_state(project_root: Path, reference_dir: Path) -> dict[str, ob
         for _, row in pifc_map.iterrows()
     }
     return {
-        "project_root": project_root,
         "reference_dir": reference_dir,
         "manifest_df": manifest_df,
         "manifest_records": manifest_records,
@@ -1122,17 +1106,15 @@ def build_runtime_state(project_root: Path, reference_dir: Path) -> dict[str, ob
     }
 
 
-def init_worker(project_root_str: str, reference_dir_str: str, num_scrambles: int, audit_level: str) -> None:
-    project_root = Path(project_root_str)
+def init_worker(reference_dir_str: str, num_scrambles: int, audit_level: str) -> None:
     reference_dir = Path(reference_dir_str)
     already_loaded = (
-        _WORKER_STATE.get("project_root") == project_root
-        and _WORKER_STATE.get("reference_dir") == reference_dir
+        _WORKER_STATE.get("reference_dir") == reference_dir
         and "species_cache" in _WORKER_STATE
     )
     if not already_loaded:
         _WORKER_STATE.clear()
-        _WORKER_STATE.update(build_runtime_state(project_root, reference_dir))
+        _WORKER_STATE.update(build_runtime_state(reference_dir))
 
     _WORKER_STATE["num_scrambles"] = int(num_scrambles)
     _WORKER_STATE["audit_level"] = str(audit_level)
@@ -1639,11 +1621,10 @@ def main() -> None:
     if args.pool_chunksize < 0:
         raise ValueError("--pool-chunksize must be >= 0")
 
-    project_root = Path(args.project_root)
     reference_dir = Path(args.reference_dir)
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    runtime_state = build_runtime_state(project_root, reference_dir)
+    runtime_state = build_runtime_state(reference_dir)
     if runtime_state["pifc_acceptance_model"] is not None:
         decision_mode = str(runtime_state["pifc_acceptance_model"]["decision_mode"])
         runtime_state["pifc_acceptance_model"]["threshold_lookup"][decision_mode] = float(args.pifc_cutoff)
@@ -1655,7 +1636,7 @@ def main() -> None:
     cluster_function_reranker = load_cluster_function_reranker(reference_dir)
     selected_cluster_species = resolve_cluster_scope_species(args, reference_manifest)
     cluster_function_lookup = load_cluster_function_lookup(reference_manifest, reference_dir)
-    pifc_function_lookup = load_pifc_function_lookup(reference_dir, project_root)
+    pifc_function_lookup = load_pifc_function_lookup(reference_dir)
     clear_backend_prediction_outputs(output_dir)
 
     bad_residues = runtime_state["BAD_RESIDUES"]
@@ -1667,7 +1648,6 @@ def main() -> None:
         query_df, normalized_fasta = run_mobidb_and_parse(
             input_fasta=Path(args.input_fasta),
             output_dir=output_dir,
-            project_root=project_root,
             mobidb_threads=args.threads,
         )
         source_mode = "full_protein_fasta"
@@ -1679,7 +1659,7 @@ def main() -> None:
                 {
                     "status": "no_query_idr_after_filtering",
                     "input_mode": source_mode,
-                    "note": "No clean main IDR could be used for stage09 prediction.",
+                    "note": "No eligible IDR was found for prediction.",
                 }
             ]
         )
@@ -1697,18 +1677,18 @@ def main() -> None:
             )
         return
 
-    validate_unique_query_ids(query_df, "idr_id", context="stage09 query input")
+    validate_unique_query_ids(query_df, "idr_id", context="pIFCmap input")
 
     query_records = query_df.to_dict("records")
     if args.threads == 1:
-        init_worker(str(project_root), str(reference_dir), args.num_scrambles, args.audit_level)
+        init_worker(str(reference_dir), args.num_scrambles, args.audit_level)
         results = [predict_one_query_worker(query_row) for query_row in query_records]
     else:
         ctx = mp.get_context("fork")
         with ctx.Pool(
             processes=args.threads,
             initializer=init_worker,
-            initargs=(str(project_root), str(reference_dir), args.num_scrambles, args.audit_level),
+            initargs=(str(reference_dir), args.num_scrambles, args.audit_level),
         ) as pool:
             if args.pool_chunksize > 0:
                 results = pool.map(predict_one_query_worker, query_records, chunksize=args.pool_chunksize)
@@ -1862,7 +1842,6 @@ def main() -> None:
     with (output_dir / "run_metadata.json").open("w") as handle:
         json.dump(
             {
-                "project_root": str(project_root),
                 "reference_dir": str(reference_dir),
                 "input_fasta": str(Path(args.input_fasta).resolve()),
                 "input_mode": source_mode,
@@ -1886,7 +1865,7 @@ def main() -> None:
                 "parallel_backend": "multiprocessing.Pool(fork)",
                 "patterning_engine_auto_selected": runtime_state["PATTERNING_ENGINE_AUTO_SELECTED"],
                 "worker_state_preloaded_before_pool": True,
-                "user_cluster_output": "stage09_user_cluster_predictions.tsv is the user-facing cluster/function output. If a frozen cluster-function reranker is present, global scope reports the top 3 reranked clusters from the full-panel per-species top3 candidate set; selected_species scope reports top 3 within each selected reference species, ordered by the same reranker. pIFC prediction is independent of cluster_scope.",
+                "user_cluster_output": "Global scope reports up to three ranked reference states across the panel; selected-species scope reports up to three ranked states per selected reference species. pIFC assignment is independent of the cluster scope.",
                 "audit_cluster_output": f"Per-species top {TOP_K_PER_SPECIES} audit rows are written to per_species_top3_clusters.tsv; per_species_nearest_clusters.tsv is rank-1 only. Full all-cluster and per-species query-90D matrices are written only when --audit-level full.",
                 "pifc_candidate_rule": "pIFC prediction is independent of --cluster-scope and always uses the full 17-species reference panel; pIFCs hit by at least one full-panel per-species top3 member cluster are emitted as candidates.",
                 "pifc_call_rule": (
@@ -1924,7 +1903,6 @@ def main() -> None:
                     "upstream_candidate_score_column": "pifc_logistic_score",
                     "upstream_candidate_model_artifact": str(reference_dir / PIFC_LOGISTIC_MODEL_FILENAME),
                 },
-                "note": "Stage09 predictor v3 is refreshed against current stage08 graph-community pIFC-001..005 and does not preserve old PAF/M3 compatibility.",
             },
             handle,
             indent=2,

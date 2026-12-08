@@ -62,7 +62,7 @@ Global output displays up to three cluster/function hits per query; selected-spe
 
 Changing `-p/--pifc-cutoff` or `-n/--num-scrambles` from the validated defaults is supported, but emits a warning and is marked as an override in run metadata.
 
-Mutation mode sorts `pifcmap_mutation_report.tsv` by predicted effect. It uses conservative Colab-derived grammar mutations: patterning rearrangements are prioritized, R/K and E/D ratio mutations use 50%, 75%, and 100% intensity candidates, and automatic amino-acid fraction replacement is disabled by default.
+Mutation mode sorts `pifcmap_mutation_report.tsv` by predicted effect. The default rules prioritize residue-pattern rearrangements, allow substitutions within the R/K and E/D pairs, and do not use composition-wide residue replacement.
 
 For the default `plant17_v2026.04.23` reference, `ORYSI` uniquely means `osat_zs97`; other indica rice assemblies are not valid selected-species targets in this release.
 

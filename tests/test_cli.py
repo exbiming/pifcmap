@@ -15,6 +15,7 @@ from pifcmap.cli import build_parser, main
 from pifcmap.backends.nardini90_core import BAD_RESIDUES, NUMBA_DISK_CACHE
 from pifcmap.backends.run_stage09_predictor_v3 import (
     clear_backend_prediction_outputs,
+    load_pifc_function_lookup,
     load_query_idrs_from_idr_fasta,
     resolve_reference_manifest_path,
 )
@@ -556,28 +557,41 @@ def test_force_install_can_replace_external_registry_symlink(monkeypatch, tmp_pa
     assert (target / REFERENCE_INSTALL_RECEIPT).is_file()
 
 
-def test_download_reference_assets_uses_reference_assets_release(monkeypatch, tmp_path):
+def test_download_reference_assets_uses_anonymous_https_by_default(monkeypatch, tmp_path):
     calls = []
 
-    def fake_run(command, **kwargs):
-        calls.append(command)
-        pattern = command[command.index("--pattern") + 1]
-        outdir = Path(command[command.index("--dir") + 1])
-        outdir.mkdir(parents=True, exist_ok=True)
-        (outdir / pattern).write_text("placeholder\n")
-        return SimpleNamespace(returncode=0)
+    def fake_download(url, destination):
+        calls.append((url, destination))
+        destination.write_text("placeholder\n")
 
     monkeypatch.delenv("PIFCMAP_REFERENCE_DOWNLOAD_BASE_URL", raising=False)
-    monkeypatch.setattr("pifcmap.reference.shutil.which", lambda name: "/usr/bin/gh" if name == "gh" else None)
-    monkeypatch.setattr("pifcmap.reference.subprocess.run", fake_run)
+    monkeypatch.setattr("pifcmap.reference._download_file", fake_download)
 
     archive_path, checksum_path = download_reference_assets(tmp_path)
 
     assert DEFAULT_REFERENCE_RELEASE_TAG == "reference-assets"
-    assert archive_path.name == DEFAULT_REFERENCE_ARCHIVE
-    assert checksum_path.name == DEFAULT_REFERENCE_CHECKSUM
-    assert len(calls) == 2
-    assert all(command[3] == "reference-assets" for command in calls)
+    base_url = "https://github.com/exbiming/pifcmap/releases/download/reference-assets"
+    assert calls == [
+        (f"{base_url}/{DEFAULT_REFERENCE_ARCHIVE}", archive_path),
+        (f"{base_url}/{DEFAULT_REFERENCE_CHECKSUM}", checksum_path),
+    ]
+
+
+def test_pifc_function_annotations_only_use_the_selected_reference(monkeypatch, tmp_path):
+    reference_dir = tmp_path / "reference"
+    reference_dir.mkdir()
+    other_dir = tmp_path / "elsewhere"
+    other_dir.mkdir()
+    (other_dir / "pifc_function_summary.tsv").write_text(
+        "pifc_id\tfunctional_theme_summary\npIFC-001\tWrong source\n"
+    )
+    monkeypatch.chdir(other_dir)
+    assert load_pifc_function_lookup(reference_dir) == {}
+
+    (reference_dir / "pifc_function_summary.tsv").write_text(
+        "pifc_id\tfunctional_theme_summary\npIFC-001\tReference annotation\n"
+    )
+    assert load_pifc_function_lookup(reference_dir)["pIFC-001"]["pifc_function_theme"] == "Reference annotation"
 
 
 @pytest.mark.parametrize("bad_name", ["../evil", "/tmp/evil", "foo/bar"])

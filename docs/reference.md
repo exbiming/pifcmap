@@ -1,82 +1,37 @@
-# Reference Bundles
+# Plant17 reference
 
-pIFCmap keeps software code and reference bundles separate so that both versions are explicit.
+The Plant17 reference contains the fixed grammar profiles and functional annotations used by pIFCmap. The software and reference are versioned separately. The default preset for pIFCmap v1.2.2 is `plant17_v2026.04.23`.
 
-Reference bundles are downloaded from the dedicated GitHub Release `reference-assets`, not from software version tags such as `v1.2.2`. This keeps software versions and reference data versions independent.
+## Download and verify
 
-## Current Reference
-
-The current default reference uses:
-
-- preset name: `plant17_v2026.04.23`
-- asset: `pifcmap-reference-plant17-v2026.04.23.tar.gz`
-- checksum file: `pifcmap-reference-plant17-v2026.04.23.tar.gz.sha256`
-- asset release: `reference-assets`
-
-This reference contains the frozen 17-species Plant IDR grammar atlas used by the stage09-backed predictor.
-
-## Install
+The default is downloaded from the [reference-assets release](https://github.com/exbiming/pifcmap/releases/tag/reference-assets) on first use. To install it explicitly:
 
 ```bash
 pifcmap ref install plant17_v2026.04.23
 ```
 
-The same installation is triggered automatically when you run prediction without an installed default reference:
+pIFCmap downloads the compressed bundle and its SHA-256 file, verifies the checksum, and checks the extracted reference before registering it. A successful installation prints `ok` and reports the numbers of reference entries and calibration files. A failed reinstall leaves the existing reference in place.
 
-```bash
-pifcmap -i proteins.fa -o output_path
-```
-
-While the repository is private, `gh` must be installed, authenticated, and authorized for `exbiming/pifcmap`.
-
-`ref install` downloads into a staging directory, verifies the archive checksum and extracted reference, and only then replaces an existing preset. A failed forced reinstall preserves the previous reference. Successful installs include a local receipt containing the released archive SHA256. The success message includes the installed path, manifest species count, and calibration file count.
-
-By default, the reference is installed under:
-
-```text
-~/.pifcmap/references/plant17_v2026.04.23
-```
-
-To keep the reference inside a project folder, set a project-local registry root before installing or predicting:
-
-```bash
-export PIFCMAP_REFERENCE_ROOT=./pifcmap_references
-pifcmap ref install plant17_v2026.04.23
-```
-
-## List
+The default registry is `~/.pifcmap/references`. Set `PIFCMAP_REFERENCE_ROOT` before installation and prediction if you prefer a different registry. Set `PIFCMAP_REFERENCE_DOWNLOAD_BASE_URL` if you use a mirror that serves both the archive and its checksum at their original filenames.
 
 ```bash
 pifcmap ref list
-```
-
-## Check
-
-```bash
 pifcmap ref check plant17_v2026.04.23
 ```
 
-`ref check` validates required files, manifest columns, calibration files, and paths recorded in the reference manifest.
+## Use a reference offline
 
-This is optional after `ref install`, because installation already runs the same strict reference validation before reporting success.
-
-You can also check an unregistered reference directory directly:
+Download `pifcmap-reference-plant17-v2026.04.23.tar.gz` and its `.sha256` file from the [reference-assets release](https://github.com/exbiming/pifcmap/releases/tag/reference-assets) and transfer both files to the target machine. Verify the checksum before extracting:
 
 ```bash
-pifcmap ref check references/pifcmap-reference-plant17-v2026.04.23
+sha256sum -c pifcmap-reference-plant17-v2026.04.23.tar.gz.sha256
+tar -xzf pifcmap-reference-plant17-v2026.04.23.tar.gz
+pifcmap ref register plant17_v2026.04.23 ./pifcmap-reference-plant17-v2026.04.23
+pifcmap ref check plant17_v2026.04.23
 ```
 
-## Use A Custom Reference
-
-Every command that accepts `-r/--reference` can use either a preset name or a directory path:
+For a single run, you can skip registration and use `-r` with the extracted directory. A compatible custom reference can be supplied in the same way.
 
 ```bash
-pifcmap -i my_idrs.fa -o output_path -m idr -r plant17_v2026.04.23
-pifcmap -i my_idrs.fa -o output_path -m idr -r references/pifcmap-reference-plant17-v2026.04.23
-```
-
-Use manual registration only for custom or offline reference directories:
-
-```bash
-pifcmap ref register plant17_v2026.04.23 references/pifcmap-reference-plant17-v2026.04.23
+pifcmap -i idrs.fa -m idr -o results -r ./pifcmap-reference-plant17-v2026.04.23
 ```

@@ -864,8 +864,8 @@ def run_mutation(args) -> int:
         "scientific_parameter_provenance": parameter_identity,
         "mutation_algorithm_version": MUTATION_ALGORITHM_VERSION,
         "mutation_rules": {
-            "patterning": "Colab-derived blocky_to_mixed / mixed_to_blocky grammar rearrangement; composition preserving.",
-            "charge_ratio": "Colab-derived R/K and E/D ratio mutation with 50/75/100 intensity sweep.",
+            "patterning": "Composition-preserving rearrangements that increase or decrease residue mixing.",
+            "charge_ratio": "R/K and E/D ratio changes at 50%, 75%, and 100% intensity.",
             "composition_fraction_replacement": "disabled by default to avoid automatic target amino-acid selection.",
         },
         "max_block": MAX_BLOCK,

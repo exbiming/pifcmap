@@ -5,7 +5,6 @@ import hashlib
 import json
 import os
 import shutil
-import subprocess
 import tarfile
 import tempfile
 import uuid
@@ -27,8 +26,8 @@ from .provenance import REFERENCE_INSTALL_RECEIPT
 
 REFERENCE_DOWNLOAD_ATTEMPTS = 3
 REFERENCE_DOWNLOAD_TIMEOUT_SECONDS = 120
-REFERENCE_GH_TIMEOUT_SECONDS = 600
 REFERENCE_RELEASE_URL = f"https://github.com/{DEFAULT_REFERENCE_REPO}/releases/tag/{DEFAULT_REFERENCE_RELEASE_TAG}"
+REFERENCE_ASSET_BASE_URL = f"https://github.com/{DEFAULT_REFERENCE_REPO}/releases/download/{DEFAULT_REFERENCE_RELEASE_TAG}"
 
 
 class PIFCMapError(RuntimeError):
@@ -284,69 +283,15 @@ def download_reference_assets(download_dir: Path) -> tuple[Path, Path]:
     download_dir.mkdir(parents=True, exist_ok=True)
     archive_path = download_dir / DEFAULT_REFERENCE_ARCHIVE
     checksum_path = download_dir / DEFAULT_REFERENCE_CHECKSUM
-    base_url = os.environ.get(REFERENCE_DOWNLOAD_BASE_URL_ENV, "").strip().rstrip("/")
-    if base_url:
+    base_url = os.environ.get(REFERENCE_DOWNLOAD_BASE_URL_ENV, "").strip().rstrip("/") or REFERENCE_ASSET_BASE_URL
+    try:
         _download_file(f"{base_url}/{DEFAULT_REFERENCE_ARCHIVE}", archive_path)
         _download_file(f"{base_url}/{DEFAULT_REFERENCE_CHECKSUM}", checksum_path)
-        return archive_path, checksum_path
-
-    gh = shutil.which("gh")
-    if gh is None:
+    except ExternalDependencyError as exc:
         raise ExternalDependencyError(
-            "Default reference is not installed and automatic download needs GitHub CLI. "
-            f"Install 'gh' and authenticate, or set {REFERENCE_DOWNLOAD_BASE_URL_ENV} to a release asset URL. "
-            f"Browser download page: {REFERENCE_RELEASE_URL}"
-        )
-
-    for pattern in (DEFAULT_REFERENCE_ARCHIVE, DEFAULT_REFERENCE_CHECKSUM):
-        command = [
-            gh,
-            "release",
-            "download",
-            DEFAULT_REFERENCE_RELEASE_TAG,
-            "--repo",
-            DEFAULT_REFERENCE_REPO,
-            "--pattern",
-            pattern,
-            "--dir",
-            str(download_dir),
-            "--clobber",
-        ]
-        last_error = ""
-        for _attempt in range(REFERENCE_DOWNLOAD_ATTEMPTS):
-            _remove_registry_entry(download_dir / pattern)
-            try:
-                result = subprocess.run(
-                    command,
-                    check=False,
-                    stdin=subprocess.DEVNULL,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                    timeout=REFERENCE_GH_TIMEOUT_SECONDS,
-                )
-            except subprocess.TimeoutExpired:
-                last_error = f"download timed out after {REFERENCE_GH_TIMEOUT_SECONDS} seconds"
-                continue
-            except OSError as exc:
-                last_error = f"could not execute GitHub CLI: {exc}"
-                continue
-            if result.returncode == 0:
-                break
-            last_error = (result.stderr or result.stdout or "").strip()
-        else:
-            raise ExternalDependencyError(
-                f"GitHub Release reference download failed for {pattern} after "
-                f"{REFERENCE_DOWNLOAD_ATTEMPTS} attempts. Confirm 'gh' is authenticated, "
-                "check network/proxy settings, or download the asset in a browser. "
-                f"Release page: {REFERENCE_RELEASE_URL}. Last error: {last_error}"
-            )
-        expected_path = download_dir / pattern
-        if not expected_path.exists() or expected_path.stat().st_size == 0:
-            raise ExternalDependencyError(
-                f"GitHub Release download reported success but did not create {pattern}. "
-                f"Release page: {REFERENCE_RELEASE_URL}"
-            )
+            f"{exc}\nCheck your network settings, use {REFERENCE_DOWNLOAD_BASE_URL_ENV} for a mirror, "
+            f"or download and register the reference offline. Reference files: {REFERENCE_RELEASE_URL}"
+        ) from exc
     return archive_path, checksum_path
 
 

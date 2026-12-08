@@ -23,7 +23,7 @@ maintainers = [
 ]
 keywords = ["bioinformatics", "intrinsically disordered regions", "plant", "protein", "pIFC"]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 5 - Production/Stable",
   "Environment :: Console",
   "Intended Audience :: Science/Research",
   "Operating System :: POSIX :: Linux",

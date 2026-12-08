@@ -1,88 +1,27 @@
 # Quickstart
 
-This is the shortest end-to-end path for a private Release user on Linux/WSL x86-64 with Python 3.10-3.11.
+After [installing v1.2.2](installation.md), run either example below. The first run downloads and verifies the Plant17 reference if it has not already been installed. The example sequences are synthetic and illustrate the two input modes.
 
-## 1. Install
+## Map a known IDR
 
-```bash
-gh release download v1.2.2 \
-  --repo exbiming/pifcmap \
-  --pattern 'pifcmap-1.2.2-py3-none-linux_x86_64.whl' \
-  --pattern 'pifcmap-v1.2.2-linux-64-environment.yml'
-mamba env create -n pifcmap -f pifcmap-v1.2.2-linux-64-environment.yml
-conda activate pifcmap
-python -m pip install ./pifcmap-1.2.2-py3-none-linux_x86_64.whl --no-deps
-pifcmap --version
-```
-
-## 2. Run The Bundled Protein Smoke Test
-
-The first run automatically installs the default `plant17_v2026.04.23` reference from GitHub Release assets if it is not already present. While the repository is private, `gh` must be installed, authenticated, and authorized for `exbiming/pifcmap`.
+Download [example_idr.fa](https://raw.githubusercontent.com/exbiming/pifcmap/v1.2.2/examples/example_idr.fa), then run:
 
 ```bash
-pifcmap \
-  -i tests/data/mini_protein.fa \
-  -o output_path \
-  -p 0.85 \
-  -n 100000 \
-  -t 8
+pifcmap -i example_idr.fa -m idr -o idr_results
 ```
 
-The main result files are:
+With the default settings, `idr_results/pifcmap_summary.tsv` contains one row for `example_idr` and `idr_results/pifcmap_cluster_predictions.tsv` lists three ranked reference states. This query has one candidate but no formal assignment. A calls file with column headers but no result rows is a valid no-call outcome.
 
-- `output_path/pifcmap_cluster_predictions.tsv`
-- `output_path/pifcmap_summary.tsv`
-- `output_path/pifcmap_pifc_candidates.tsv`
-- `output_path/pifcmap_pifc_calls.tsv`
-- `output_path/pifcmap_run_metadata.json`
+## Start with a full-length protein
 
-## 3. Run Your Own Protein FASTA
+Download [example_protein.fa](https://raw.githubusercontent.com/exbiming/pifcmap/v1.2.2/examples/example_protein.fa), then run:
 
 ```bash
-pifcmap \
-  -i proteins.fa \
-  -o output_path \
-  -p 0.85 \
-  -n 100000 \
-  -t 8
+pifcmap -i example_protein.fa -o protein_results
 ```
 
-## 4. Pre-Called IDR FASTA
+With the default settings, this example yields one IDR, three ranked reference states, and one formal assignment. The IDR is listed in `protein_results/pifcmap_summary.tsv`, and the accepted class is in `protein_results/pifcmap_pifc_calls.tsv`. Other proteins may yield several IDRs or none. If no IDR is found, consult the run status before interpreting the absence of a prediction.
 
-Use `-m idr` when the FASTA records are already IDR sequences:
+## Use your own sequences
 
-```bash
-pifcmap \
-  -i my_idrs.fa \
-  -o output_path \
-  -m idr
-```
-
-## 5. Generate Grammar Mutants
-
-Use `-im` instead of `-i` and set `-k/--mutants`. The mutant count is per IDR.
-
-```bash
-pifcmap \
-  -im proteins.fa \
-  -o mutation_out \
-  -k 100
-```
-
-The main mutation files are:
-
-- `mutation_out/pifcmap_mutation_report.tsv`
-- `mutation_out/pifcmap_mutants.fasta`
-- `mutation_out/pifcmap_mutation_wt_summary.tsv`
-- `mutation_out/pifcmap_mutation_run_metadata.json`
-
-`pifcmap_mutation_report.tsv` is sorted by predicted effect, so the first rows are the strongest mutant candidates.
-
-Notes:
-
-- Protein mode is the default and uses the bundled patched MobiDB-lite runtime.
-- Global cluster/function output reports up to three hits per query.
-- `-s/--selected-species` reports up to three hits per query for each selected Plant17 species; omit it for global output and see `docs/species.md` for valid labels, scientific names, and UniProt codes.
-- `-c/--min-cluster-score` filters displayed cluster hits only; it does not change pIFC prediction.
-- Use `pifcmap ref install plant17_v2026.04.23` only if you want to install the default reference before the first prediction.
-- If a command fails to parse, run `pifcmap -h`.
+Replace an example with your FASTA and choose a new output directory. Use a unique identifier for each FASTA record. See [outputs](outputs.md) for the distinction between a ranked neighbor, a candidate class, and a formal pIFC call, or see the [CLI guide](cli.md) for additional options.

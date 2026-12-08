@@ -1,17 +1,9 @@
 #!/usr/bin/env python3
 
-"""Source-aligned NARDINI+ core utilities for batch stage 3 execution.
+"""Compute the composition and residue-patterning features used by pIFCmap.
 
-Primary references:
-- /home/xcm/document/IDR/Colab/nardini+_from_fasta.py
-- /home/xcm/document/IDR/Colab/nardini+_from_accession.py
-- /home/xcm/document/IDR/NARDINI.pdf
-- /home/xcm/document/IDR/NARDINI+ description_application.pdf
-
-This module intentionally preserves the feature definitions and ordering used
-by the source Colab code. Where the Colab implementation is interactive or
-single-sequence-oriented, this module only adapts the code into reusable
-functions suitable for batch execution.
+Feature definitions and ordering match the NARDINI+ representation used to
+build the Plant17 reference.
 """
 
 from __future__ import annotations

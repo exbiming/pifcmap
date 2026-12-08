@@ -1,1 +1,1 @@
-"""Vendored stage09 backend modules used by the first pIFCmap code cut."""
+"""Internal prediction and sequence-processing modules for pIFCmap."""
