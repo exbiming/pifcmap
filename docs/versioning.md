@@ -1,9 +1,7 @@
-# Versions and reproducibility
+# Report a pIFCmap analysis
 
-Software and reference versions are independent. Report both when citing a run:
+Report the software and reference versions separately. For a run with the default settings, for example:
 
-- Software version, for example `pifcmap 1.2.2` (GitHub tag `v1.2.2`).
-- Reference preset, for example `plant17_v2026.04.23`.
-- Overrides to the default scramble count or class assignment cutoff, if any.
+> IDRs were mapped with pIFCmap 1.2.2 using the Plant17 reference (`plant17_v2026.04.23`).
 
-The `pifcmap_run_metadata.json` file records the software version, reference identity and settings used for a prediction. Released packages are listed on [GitHub Releases](https://github.com/exbiming/pifcmap/releases). Reference downloads use the separate [reference-assets release](https://github.com/exbiming/pifcmap/releases/tag/reference-assets).
+Use `pifcmap_run_metadata.json` to check the versions and settings for your own run. If you restricted the species reported for reference matches or changed the scramble count or class acceptance cutoff, report those choices as well. For the software citation and the MobiDB-lite paper used in full-length protein mode, see [Citation and support](../README.md#citation-and-support).

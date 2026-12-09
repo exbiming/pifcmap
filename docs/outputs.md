@@ -1,76 +1,31 @@
-# Outputs
+# Read a prediction
 
-Start with the files listed below. Their default prefix is `pifcmap`; use `--prefix` to change it.
+Start with `pifcmap_summary.tsv` in your output directory. Each mapped IDR has a `query_id` that you can use to find its rows in the other tables. A protein with several mapped IDRs has a row for each region.
 
-## Main User-Facing Files
+## Which reference groups resemble my IDR?
 
-- `<prefix>_summary.tsv`: one row per query IDR; best cluster hit, pIFC call, top pIFC candidate, and concise function summaries.
-- `<prefix>_cluster_predictions.tsv`: displayed reference cluster/function hits after optional `-c/--min-cluster-score` filtering.
-- `<prefix>_pifc_candidates.tsv`: pIFC candidate scores for each query.
-- `<prefix>_pifc_calls.tsv`: formal pIFC calls after the `-p/--pifc-cutoff` threshold.
-- `<prefix>_run_metadata.json`: pIFCmap version, reference path, mode, threshold, thread count, and run options.
+Look up the IDR in `pifcmap_cluster_predictions.tsv`. Each row describes a reference group (cluster); `species` and `nearest_cluster_label` identify it together. Read the rows in `prediction_rank` order, starting at 1. The `go_bp_terms`, `go_mf_terms`, `go_cc_terms` and `kegg_terms` columns list the biological processes, molecular functions, cellular components and pathways associated with **that reference group**. These are leads for interpreting the query.
 
-## Cluster Output
+By default, the table shows up to three matches across Plant17. If you select species with `-s`, it shows up to three **per selected species**, ranked within each species. The `-c` option hides matches below a chosen cluster score. The summary reflects the matches shown.
 
-Cluster/function output answers: which frozen reference clusters are closest to the query, and what functions those clusters are associated with.
+## Was my IDR assigned to a cross-species class?
 
-Important behavior:
+Read `pifc_call` in the summary. A class ID here is an accepted assignment. A blank means the query was mapped but not assigned a class, even if `top_pifc_candidate` names one. Plant17 uses all 17 reference proteomes for this decision, including when you select species for the match table.
 
-- Global output displays up to three cluster/function hits per query.
-- Selected-species output displays up to three hits per query for each selected species, so selecting two species can yield up to six rows per query.
-- `-c/--min-cluster-score` filters displayed cluster hits only.
-- `<prefix>_summary.tsv` is rebuilt after these filters so summary cluster fields match `<prefix>_cluster_predictions.tsv`.
-- By default, cluster/function output uses all reference species.
-- `-s/--selected-species` reports cluster/function hits within each chosen reference species.
+| To find… | Open | Look for |
+| --- | --- | --- |
+| Possible classes, including those below the cutoff | `pifcmap_pifc_candidates.tsv` | `pifc_id` and `pifc_acceptance_score` |
+| Accepted assignments only | `pifcmap_pifc_calls.tsv` | An entry for your `query_id`; a header-only file means no assignments in the run |
+| Software version, reference and settings | `pifcmap_run_metadata.json` | The [details to report](versioning.md) with your results |
 
-## pIFC Output
+The default class acceptance cutoff is 0.85 (`-p`). It applies to the class acceptance score, not the cluster score in the match table.
 
-pIFC prediction answers: does the query look like one of the frozen plant IDR Functional Classes?
+If the summary instead shows the status `no_query_idr_after_filtering`, no eligible IDR was available to map in the entire run. This differs from mapping an IDR and leaving its class unassigned.
 
-Important behavior:
+## Compare sequence variants
 
-- pIFC prediction always uses the full frozen 17-species reference panel.
-- `-s/--selected-species` does not change pIFC prediction.
-- `-p/--pifc-cutoff` controls formal pIFC calls. The default is `0.85`.
-- Candidates can exist even when there is no formal call.
-- A calls table with headers and no result rows means no candidate met the formal assignment criteria. It does not mean the input has no functional neighbors.
+In [mutation mode](cli.md#compare-sequence-variants), open `pifcmap_mutation_report.tsv`. Each row compares a generated variant with the original IDR. The variants are ranked by changes in the predictions: a change in class assignment takes priority over a change in the best-matching reference group. The order reflects changes in the model output, not measured biological effects.
 
-## Mutation Output
+The variant sequences are in `pifcmap_mutants.fasta`, in report order. The original predictions are in `pifcmap_mutation_wt_summary.tsv`; the settings are in `pifcmap_mutation_run_metadata.json`.
 
-Mutation mode is enabled with `-im/--input-mutation` and requires `-k/--mutants`. It first predicts WT IDRs, generates grammar mutants, then re-predicts the mutants with the same reference and user options.
-
-Main mutation files:
-
-- `<prefix>_mutation_report.tsv`: one row per mutant, sorted by predicted effect. The first rows are the highest-priority candidates.
-- `<prefix>_mutants.fasta`: mutated IDR sequences in the same order as the report.
-- `<prefix>_mutation_wt_summary.tsv`: WT IDR prediction summary before mutation.
-- `<prefix>_mutation_run_metadata.json`: mutation rules, reference, and run settings.
-
-Important behavior:
-
-- `-k/--mutants` is per IDR, not per protein.
-- Protein-mode mutation still analyzes IDRs; full-length proteins are only used to call IDRs with the bundled MobiDB-lite runtime.
-- `-s/--selected-species` changes displayed cluster/function hits for WT and mutants, but it does not change mutant generation or pIFC prediction.
-- Internal WT and mutant backend outputs are kept under `<output_path>/_pifcmap_internal/` for traceability.
-
-## Input Validation
-
-FASTA input is validated before prediction. Record identifiers must be unique. If any record is malformed, duplicated, or contains unsupported residues, pIFCmap stops the run and reports the failing line/record. A normalized copy of valid input is written under:
-
-```text
-<output_path>/pifcmap_input/validated_input.fasta
-```
-
-If `-i` is a raw single sequence instead of a file path, pIFCmap writes:
-
-```text
-<output_path>/pifcmap_input/query_from_sequence.fasta
-```
-
-For IDR mode, the backend also records any unexpectedly rejected IDR records under `<output_path>/input_idrs/input_idrs_rejected_bad_residue.tsv`.
-
-## Diagnostic files
-
-The output directory can also contain diagnostic tables, such as `per_species_top3_clusters.tsv`. Use the prefixed files for downstream analysis.
-
-When an output directory and prefix are reused, pIFCmap removes its known files from the previous run before processing the new input. This prevents a failed rerun from leaving old prediction files that appear current; unrelated user files are not removed.
+Use a new output directory for each run to keep previous results. The filenames above use the default prefix `pifcmap`; set `--prefix` to change it.

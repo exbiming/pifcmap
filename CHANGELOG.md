@@ -2,10 +2,9 @@
 
 ## 1.2.2 - 2026-09-07
 
-- The distribution was refreshed in December 2026. Plant17 downloads now use HTTPS without a GitHub account. Prediction uses only the installed software and the selected reference.
-- Added checksummed reference installation and recorded the reference identity in run metadata.
-- Improved FASTA validation and made the summary follow the reported neighbor ranking.
-- Distributed a Linux x86-64 wheel for Python 3.10 and 3.11. The grammar, reference and scoring models are unchanged.
+- Plant17 now downloads over HTTPS and is verified by checksum. The run metadata identifies the reference used for each prediction.
+- FASTA validation reports the affected record or line. The summary shows the best match among the reference groups displayed.
+- The Linux x86-64 wheel supports Python 3.10 and 3.11. The December 2026 packaging update retains the same Plant17 reference and prediction models.
 
 ## 1.2.1 - 2026-05-20
 

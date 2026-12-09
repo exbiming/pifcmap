@@ -1,27 +1,27 @@
-# Quickstart
+# Map your first IDR
 
-After [installing v1.2.2](installation.md), run either example below. The first run downloads and verifies the Plant17 reference if it has not already been installed. The example sequences are synthetic and illustrate the two input modes.
+After [installation](installation.md), try the example that matches your input. Both use short synthetic sequences. The first run downloads Plant17; subsequent runs reuse it.
 
-## Map a known IDR
-
-Download [example_idr.fa](https://raw.githubusercontent.com/exbiming/pifcmap/v1.2.2/examples/example_idr.fa), then run:
+## I have an IDR sequence
 
 ```bash
+curl -fLO https://raw.githubusercontent.com/exbiming/pifcmap/v1.2.2/examples/example_idr.fa
 pifcmap -i example_idr.fa -m idr -o idr_results
 ```
 
-With the default settings, `idr_results/pifcmap_summary.tsv` contains one row for `example_idr` and `idr_results/pifcmap_cluster_predictions.tsv` lists three ranked reference states. This query has one candidate but no formal assignment. A calls file with column headers but no result rows is a valid no-call outcome.
+Open `idr_results/pifcmap_summary.tsv`. For `example_idr`, the best-matching group comes from japonica rice (`osat_jap`). The `top_pifc_candidate` is `pIFC-002`, but `pifc_call` is blank: the sequence resembles this class without meeting the cutoff for assignment. You can still examine all three ranked matches and their annotations in `idr_results/pifcmap_cluster_predictions.tsv`.
 
-## Start with a full-length protein
-
-Download [example_protein.fa](https://raw.githubusercontent.com/exbiming/pifcmap/v1.2.2/examples/example_protein.fa), then run:
+## I have a full-length protein
 
 ```bash
+curl -fLO https://raw.githubusercontent.com/exbiming/pifcmap/v1.2.2/examples/example_protein.fa
 pifcmap -i example_protein.fa -o protein_results
 ```
 
-With the default settings, this example yields one IDR, three ranked reference states, and one formal assignment. The IDR is listed in `protein_results/pifcmap_summary.tsv`, and the accepted class is in `protein_results/pifcmap_pifc_calls.tsv`. Other proteins may yield several IDRs or none. If no IDR is found, consult the run status before interpreting the absence of a prediction.
+Here MobiDB-lite finds one IDR, `example_protein_1`. In `protein_results/pifcmap_summary.tsv`, both `top_pifc_candidate` and `pifc_call` read `pIFC-002`: this IDR meets the assignment cutoff.
 
-## Use your own sequences
+## Try your own sequences
 
-Replace an example with your FASTA and choose a new output directory. Use a unique identifier for each FASTA record. See [outputs](outputs.md) for the distinction between a ranked neighbor, a candidate class, and a formal pIFC call, or see the [CLI guide](cli.md) for additional options.
+Replace the example FASTA with your file and choose a new output directory. Use the 20 standard amino acid letters and give each FASTA record a unique identifier (the first word after `>`). A file can contain multiple proteins or multiple IDRs; choose the input mode for the whole file.
+
+For help interpreting your results, see the [output guide](outputs.md).

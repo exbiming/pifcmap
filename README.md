@@ -1,36 +1,36 @@
 # pIFCmap
 
-pIFCmap is a command-line tool for comparing plant intrinsically disordered regions (IDRs) with a fixed reference from 17 plant proteomes. It ranks reference IDR states, reports their associated GO and KEGG annotations, and assigns a plant IDR functional class (pIFC) when the evidence meets the assignment threshold.
+pIFCmap compares plant intrinsically disordered regions (IDRs) by their amino acid composition and the arrangement of residues along the sequence. It matches each query IDR to groups of IDRs in **Plant17**, a reference drawn from 17 plant proteomes.
 
-## Install
+Each matching group comes from a single species. Its Gene Ontology (GO) terms and KEGG pathways suggest functions to investigate for the query. pIFCmap also reports whether the query can be assigned to one of five cross-species plant IDR functional classes (pIFCs).
 
-**[Download pIFCmap v1.2.2](https://github.com/exbiming/pifcmap/releases/tag/v1.2.2)** for Linux or WSL on x86-64 with Python 3.10 or 3.11. The release includes a wheel and a Mamba/Conda environment file. See the [installation guide](docs/installation.md) for the exact commands.
+## Run your first prediction
 
-The [Plant17 reference](https://github.com/exbiming/pifcmap/releases/tag/reference-assets) is downloaded and checked automatically on first use. You can also [install it separately or use it offline](docs/reference.md).
+[Install pIFCmap 1.2.2](docs/installation.md) on Linux or Windows Subsystem for Linux (WSL), x86-64, with Python 3.10 or 3.11. The first prediction downloads Plant17 automatically. For a machine without internet access, [install Plant17 offline](docs/reference.md#use-plant17-offline).
 
-## Run a prediction
-
-For full-length proteins, pIFCmap uses MobiDB-lite to identify IDRs and maps them to the Plant17 reference. Use `-m idr` for sequences that are already IDRs.
+Choose the command that matches your FASTA input:
 
 ```bash
+# Full-length proteins: identify IDRs with MobiDB-lite, then map each region.
 pifcmap -i proteins.fa -o protein_results
+
+# IDR sequences: map each region directly.
 pifcmap -i idrs.fa -m idr -o idr_results
 ```
 
-Both modes accept FASTA input. The [quickstart](docs/quickstart.md) includes downloadable example inputs and explains what to expect from each run.
+The [quickstart](docs/quickstart.md) includes a FASTA file for each example and shows how to read the results.
 
-## Interpret the results
+## Read the results
 
-Start with `pifcmap_summary.tsv` for one row per query IDR. `pifcmap_cluster_predictions.tsv` lists the ranked reference states and their functional annotations. `pifcmap_pifc_candidates.tsv` lists possible classes, while `pifcmap_pifc_calls.tsv` contains only accepted assignments.
+Open `pifcmap_summary.tsv` in your output directory. For each mapped IDR, it answers two questions:
 
-A query may have informative neighbors or a candidate class without receiving a formal class assignment. A **no-call** means that the evidence did not meet the assignment threshold. Reference annotations suggest functional contexts for the query; they do not establish its function experimentally.
+- **Which reference group is the best match?** `best_cluster_species` and `best_cluster_label` identify the group. Open `pifcmap_cluster_predictions.tsv` for the GO terms and KEGG pathways associated with each ranked match.
+- **Was a cross-species class assigned?** An assigned class appears in `pifc_call`. If the field is blank, the IDR remains unassigned; its ranked matches are still available.
 
-See the [output guide](docs/outputs.md) for file details and the [CLI guide](docs/cli.md) for options, including species-specific neighbor reporting and mutation mode.
+See the [output guide](docs/outputs.md) for scores and candidate classes, or the [command-line guide](docs/cli.md) to select reference species or compare sequence variants.
 
 ## Citation and support
 
-Cite [pIFCmap v1.2.2](https://github.com/exbiming/pifcmap/releases/tag/v1.2.2) using [CITATION.cff](CITATION.cff), and record the reference version reported in your run metadata. Report issues through the [issue tracker](https://github.com/exbiming/pifcmap/issues).
+Use **Cite this repository** on GitHub for the [software citation](CITATION.cff), and [report the software and Plant17 versions](docs/versioning.md) used in your analysis. For full-length protein input, please also cite the tool that identified the IDRs: [MobiDB-lite 4.0 (Mehdiabadi et al., 2025)](https://doi.org/10.1093/bioinformatics/btaf297).
 
-If you use pIFCmap with full-length protein input, please also cite [MobiDB-lite 4.0 (Mehdiabadi et al., 2025)](https://doi.org/10.1093/bioinformatics/btaf297).
-
-The pIFCmap source is distributed under the [MIT license](LICENSE). The bundled MobiDB-lite runtime and its components are covered by the [third-party notices](THIRD_PARTY_LICENSES.md).
+[Report an issue](https://github.com/exbiming/pifcmap/issues) · [pIFCmap license](LICENSE) · [Third-party notices](THIRD_PARTY_LICENSES.md)

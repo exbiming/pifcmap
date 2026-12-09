@@ -8,4 +8,4 @@ authors:
     email: "2178043959@qq.com"
 license: "MIT AND GPL-2.0-only"
 repository-code: "https://github.com/exbiming/pifcmap"
-abstract: "pIFCmap maps plant intrinsically disordered regions onto a frozen cross-species grammar atlas and reports plant IDR Functional Classes."
+abstract: "pIFCmap compares plant intrinsically disordered regions (IDRs) with reference IDR groups from 17 plant proteomes. It reports the functional annotations of matching groups and assigns a cross-species IDR class when supported."

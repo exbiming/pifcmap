@@ -1,20 +1,12 @@
-# Plant17 Species Names
+# Choose reference species
 
-`-s/--selected-species` restricts the cluster/function output to selected Plant17 reference species. It accepts three input forms:
-
-- pIFCmap label
-- scientific name
-- UniProt official abbreviation
-
-Multiple species are comma-separated, for example:
+`-s` chooses the reference species to search for matching IDR groups, not the species your input must come from. Use a pIFCmap label, scientific name or UniProt code from the table. Separate multiple entries with commas and quote names that contain spaces. For example, to see separate matches from Arabidopsis and japonica rice:
 
 ```bash
-pifcmap -i my_idrs.fa -m idr -s ARATH,ORYSJ
-pifcmap -i my_idrs.fa -m idr -s arath,osat_jap
-pifcmap -i my_idrs.fa -m idr -s "Arabidopsis thaliana,Oryza sativa japonica group / subsp. japonica"
+pifcmap -i idrs.fa -m idr -s ARATH,ORYSJ -o arabidopsis_rice_results
 ```
 
-The current default reference is `plant17_v2026.04.23`. Only the 17 species below are valid for this reference.
+In Plant17, the two rice entries are japonica (`ORYSJ`) and the indica accession ZS97 (`ORYSI`).
 
 | pIFCmap label | Scientific name | UniProt official abbreviation |
 | --- | --- | --- |
@@ -27,7 +19,7 @@ The current default reference is `plant17_v2026.04.23`. Only the 17 species belo
 | `mpoly` | Marchantia polymorpha | `MARPO` |
 | `mtrunc` | Medicago truncatula | `MEDTR` |
 | `osat_jap` | Oryza sativa japonica group / subsp. japonica | `ORYSJ` |
-| `osat_zs97` | Oryza sativa indica（ZS97） | `ORYSI` |
+| `osat_zs97` | Oryza sativa indica (ZS97) | `ORYSI` |
 | `ppatens` | Physcomitrium patens | `PHYPA` |
 | `sbicol` | Sorghum bicolor | `SORBI` |
 | `slyc` | Solanum lycopersicum | `SOLLC` |
@@ -35,5 +27,3 @@ The current default reference is `plant17_v2026.04.23`. Only the 17 species belo
 | `stub` | Solanum tuberosum | `SOLTU` |
 | `taes` | Triticum aestivum | `WHEAT` |
 | `zmays` | Zea mays | `MAIZE` |
-
-In this Plant17 reference, `ORYSI` uniquely means `osat_zs97`. Other indica rice assemblies are not valid selected-species targets in this release.

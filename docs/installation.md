@@ -1,36 +1,37 @@
 # Installation
 
-pIFCmap v1.2.2 supports Linux and Windows Subsystem for Linux (WSL) on x86-64 with Python 3.10 or 3.11. Use Mamba or Conda to install the dependencies. The environment below selects Python 3.11 and includes the dependencies for both input modes.
+pIFCmap 1.2.2 runs on x86-64 Linux, including Windows Subsystem for Linux (WSL), with Python 3.10 or 3.11. The commands below use Mamba to create a Python 3.11 environment. If you use Conda, replace `mamba env create` with `conda env create`.
 
-## Install the released wheel
+## 1. Download the software
 
-Download the [wheel, environment file and checksums](https://github.com/exbiming/pifcmap/releases/tag/v1.2.2) in a browser, or run these commands in a working directory:
+Download the three files below into one directory. You can use these commands or download the same files from the [v1.2.2 release page](https://github.com/exbiming/pifcmap/releases/tag/v1.2.2).
 
 ```bash
 release_url=https://github.com/exbiming/pifcmap/releases/download/v1.2.2
 curl -fLO "$release_url/pifcmap-1.2.2-py3-none-linux_x86_64.whl"
 curl -fLO "$release_url/pifcmap-v1.2.2-linux-64-environment.yml"
 curl -fLO "$release_url/SHA256SUMS"
-sha256sum --ignore-missing -c SHA256SUMS
+```
 
+## 2. Verify and install
+
+From the download directory, verify the wheel and environment file. Both should report `OK`:
+
+```bash
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+Then create the environment and install the wheel:
+
+```bash
 mamba env create -n pifcmap -f pifcmap-v1.2.2-linux-64-environment.yml
 conda activate pifcmap
 python -m pip install --no-deps ./pifcmap-1.2.2-py3-none-linux_x86_64.whl
 pifcmap --version
 ```
 
-Both downloaded files should pass the checksum check, and the last command should report `pifcmap 1.2.2`. If using Conda instead of Mamba, replace `mamba env create` with `conda env create`. The wheel is installed with `--no-deps` because the environment already provides the required versions. Neither checkout of the source code nor a GitHub account is required.
+The last command should print `pIFCmap 1.2.2`. The environment already includes the dependencies for both protein and IDR input.
 
-## Set up Plant17
+## 3. Run an example
 
-The first prediction downloads and validates the Plant17 reference automatically. To download it before running a prediction:
-
-```bash
-pifcmap ref install plant17_v2026.04.23
-```
-
-The reference archive is approximately 94 MiB and is shared across runs. For an offline installation, a mirror, or a different location for the extracted files, follow the [reference guide](reference.md).
-
-## Run a first example
-
-Follow the [quickstart](quickstart.md) for downloadable FASTA inputs. Full-length protein mode includes the MobiDB-lite runtime. For already identified IDRs, use `-m idr` to skip IDR calling.
+Follow the [quickstart](quickstart.md) to map an example sequence. The first prediction downloads Plant17 (about 94 MiB); later predictions reuse it. To install Plant17 ahead of time or on an offline machine, see the [reference guide](reference.md).
